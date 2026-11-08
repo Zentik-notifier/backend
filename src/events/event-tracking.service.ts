@@ -4,7 +4,7 @@ import { EventsService } from './events.service';
 
 @Injectable()
 export class EventTrackingService {
-  constructor(private readonly eventsService: EventsService) { }
+  constructor(private readonly eventsService: EventsService) {}
 
   async trackLogin(userId: string): Promise<void> {
     await this.eventsService.createEvent({
@@ -52,7 +52,7 @@ export class EventTrackingService {
     await this.eventsService.createEvent({
       type: EventType.PUSH_PASSTHROUGH_FAILED,
       objectId: systemTokenId,
-      additionalInfo: metadata
+      additionalInfo: metadata,
     });
   }
 
@@ -150,7 +150,10 @@ export class EventTrackingService {
     });
   }
 
-  async trackBucketDeletion(ownerUserId: string, bucketId: string): Promise<void> {
+  async trackBucketDeletion(
+    ownerUserId: string,
+    bucketId: string,
+  ): Promise<void> {
     await this.eventsService.createEvent({
       type: EventType.BUCKET_DELETION,
       userId: ownerUserId,

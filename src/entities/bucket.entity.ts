@@ -41,7 +41,8 @@ export class Bucket {
   @Field({ nullable: true })
   @ApiProperty({
     required: false,
-    description: 'Public URL for the bucket icon (attachment URL if uploaded, otherwise original icon URL)',
+    description:
+      'Public URL for the bucket icon (attachment URL if uploaded, otherwise original icon URL)',
   })
   @Column({ nullable: true })
   iconUrl?: string;
@@ -97,15 +98,19 @@ export class Bucket {
   @Field(() => ExternalNotifySystem, { nullable: true })
   @ApiProperty({
     required: false,
-    description: 'External notification system (NTFY, Gotify, etc.) this bucket is connected to',
+    description:
+      'External notification system (NTFY, Gotify, etc.) this bucket is connected to',
   })
-  @ManyToOne(() => ExternalNotifySystem, (e) => e.buckets, { onDelete: 'SET NULL' })
+  @ManyToOne(() => ExternalNotifySystem, (e) => e.buckets, {
+    onDelete: 'SET NULL',
+  })
   externalNotifySystem?: ExternalNotifySystem | null;
 
   @Field(() => String, { nullable: true })
   @ApiProperty({
     required: false,
-    description: 'Topic/channel on the linked external system (e.g. NTFY topic). Required when externalNotifySystem is set for subscribe/publish.',
+    description:
+      'Topic/channel on the linked external system (e.g. NTFY topic). Required when externalNotifySystem is set for subscribe/publish.',
   })
   @Column({ type: 'varchar', nullable: true })
   externalSystemChannel?: string | null;

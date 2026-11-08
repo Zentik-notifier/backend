@@ -45,10 +45,13 @@ export const CombineMessageSources = createParamDecorator(
 
     // Collect template-* parameters from headers and query params
     const templateDataParams: Record<string, any> = {};
-    
+
     // Helper function to parse JSON strings
     const parseIfJson = (value: any): any => {
-      if (typeof value === 'string' && (value.trim().startsWith('{') || value.trim().startsWith('['))) {
+      if (
+        typeof value === 'string' &&
+        (value.trim().startsWith('{') || value.trim().startsWith('['))
+      ) {
         try {
           return JSON.parse(value);
         } catch (e) {
@@ -57,7 +60,7 @@ export const CombineMessageSources = createParamDecorator(
       }
       return value;
     };
-    
+
     // Collect from query params
     if (query) {
       Object.keys(query).forEach((key) => {
@@ -87,7 +90,10 @@ export const CombineMessageSources = createParamDecorator(
     }
 
     // Handle templateData if it's a string (JSON)
-    if (messageData.templateData && typeof messageData.templateData === 'string') {
+    if (
+      messageData.templateData &&
+      typeof messageData.templateData === 'string'
+    ) {
       try {
         messageData.templateData = JSON.parse(messageData.templateData);
       } catch (e) {

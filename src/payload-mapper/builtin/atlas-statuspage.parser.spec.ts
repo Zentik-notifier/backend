@@ -1,4 +1,8 @@
-import { AtlasStatuspageParser, StatuspageIncidentWebhook, StatuspageComponentWebhook } from './atlas-statuspage.parser';
+import {
+  AtlasStatuspageParser,
+  StatuspageIncidentWebhook,
+  StatuspageComponentWebhook,
+} from './atlas-statuspage.parser';
 import { NotificationDeliveryType } from '../../notifications/notifications.types';
 import { PayloadMapperBuiltInType } from '../../entities/payload-mapper.entity';
 
@@ -15,11 +19,15 @@ describe('AtlasStatuspageParser', () => {
     });
 
     it('should have correct builtInType', () => {
-      expect(parser.builtInType).toBe(PayloadMapperBuiltInType.ZENTIK_ATLAS_STATUSPAGE);
+      expect(parser.builtInType).toBe(
+        PayloadMapperBuiltInType.ZENTIK_ATLAS_STATUSPAGE,
+      );
     });
 
     it('should have correct description', () => {
-      expect(parser.description).toBe('Parser for Atlassian Statuspage webhooks - handles incidents and component updates');
+      expect(parser.description).toBe(
+        'Parser for Atlassian Statuspage webhooks - handles incidents and component updates',
+      );
     });
   });
 
@@ -27,8 +35,10 @@ describe('AtlasStatuspageParser', () => {
     it('should validate a valid incident payload', async () => {
       const payload: StatuspageIncidentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -72,8 +82,10 @@ describe('AtlasStatuspageParser', () => {
     it('should validate a valid component update payload', async () => {
       const payload: StatuspageComponentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -142,8 +154,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse incident with critical status and updates', async () => {
       const payload: StatuspageIncidentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -210,8 +224,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse resolved incident with normal priority', async () => {
       const payload: StatuspageIncidentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -260,8 +276,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse identified incident with critical priority', async () => {
       const payload: StatuspageIncidentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -309,8 +327,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse monitoring incident with normal priority', async () => {
       const payload: StatuspageIncidentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -359,8 +379,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse component update from major_outage to operational', async () => {
       const payload: StatuspageComponentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -404,8 +426,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse component update with major_outage status as critical', async () => {
       const payload: StatuspageComponentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -446,8 +470,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse component update with partial_outage status as critical', async () => {
       const payload: StatuspageComponentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -489,8 +515,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse component update with degraded_performance', async () => {
       const payload: StatuspageComponentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -530,8 +558,10 @@ describe('AtlasStatuspageParser', () => {
     it('should parse component update under_maintenance', async () => {
       const payload: StatuspageComponentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -573,8 +603,10 @@ describe('AtlasStatuspageParser', () => {
     it('should handle incident with empty updates array', async () => {
       const payload: StatuspageIncidentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -622,8 +654,10 @@ describe('AtlasStatuspageParser', () => {
     it('should handle incident without shortlink', async () => {
       const payload: StatuspageIncidentWebhook = {
         meta: {
-          unsubscribe: 'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
-          documentation: 'http://doers.statuspage.io/customer-notifications/webhooks/',
+          unsubscribe:
+            'http://statustest.example.com/?unsubscribe=j0vqr9kl3513',
+          documentation:
+            'http://doers.statuspage.io/customer-notifications/webhooks/',
         },
         page: {
           id: 'j2mfxwj97wnj',
@@ -668,4 +702,3 @@ describe('AtlasStatuspageParser', () => {
     });
   });
 });
-

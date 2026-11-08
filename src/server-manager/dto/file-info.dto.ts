@@ -42,5 +42,3 @@ export class FileInfoWithPathDto {
   @ApiProperty({ description: 'Whether the entry is a directory' })
   isDir: boolean;
 }
-
-

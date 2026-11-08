@@ -11,7 +11,14 @@ import {
   Query,
   Res,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminOnlyGuard } from '../auth/guards/admin-only.guard';
@@ -24,7 +31,7 @@ import * as fs from 'fs';
 @UseGuards(JwtAuthGuard, AdminOnlyGuard)
 @ApiBearerAuth()
 export class FilesAdminController {
-  constructor(private readonly filesService: FilesAdminService) { }
+  constructor(private readonly filesService: FilesAdminService) {}
 
   @Get()
   @ApiOperation({ summary: 'List files/directories in server files directory' })
@@ -46,7 +53,10 @@ export class FilesAdminController {
     },
   })
   @UseInterceptors(FileInterceptor('file'))
-  async upload(@UploadedFile() file: Express.Multer.File, @Query('path') path?: string) {
+  async upload(
+    @UploadedFile() file: Express.Multer.File,
+    @Query('path') path?: string,
+  ) {
     if (!file) {
       throw new BadRequestException('File is required');
     }
@@ -64,12 +74,14 @@ export class FilesAdminController {
   @Get(':name/download')
   @ApiOperation({ summary: 'Download a file from the server files directory' })
   @ApiResponse({ status: 200, description: 'File stream' })
-  async download(@Param('name') name: string, @Query('path') path: string | undefined, @Res() res: Response) {
+  async download(
+    @Param('name') name: string,
+    @Query('path') path: string | undefined,
+    @Res() res: Response,
+  ) {
     const filePath = await this.filesService.getAbsoluteFilePath(name, path);
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
     res.setHeader('Content-Type', 'application/octet-stream');
     fs.createReadStream(filePath).pipe(res);
   }
 }
-
-

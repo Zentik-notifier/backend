@@ -13,11 +13,15 @@ export class MessagesCleanupScheduler implements OnModuleInit {
     private readonly messagesService: MessagesService,
     private readonly serverSettingsService: ServerSettingsService,
     private readonly schedulerRegistry: SchedulerRegistry,
-  ) { }
+  ) {}
 
   async onModuleInit() {
     const cleanupJobsEnabled =
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.MessagesDeleteJobEnabled))?.valueBool ?? true;
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.MessagesDeleteJobEnabled,
+        )
+      )?.valueBool ?? true;
 
     if (!cleanupJobsEnabled) {
       this.logger.log('Messages cleanup cron disabled');

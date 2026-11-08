@@ -23,11 +23,17 @@ export class BuiltinParserService {
   /**
    * Mapping statico delle user settings richieste per ogni tipo di parser built-in
    */
-  private readonly requiredUserSettingsMap: Map<PayloadMapperBuiltInType, UserSettingType[]> = new Map([
+  private readonly requiredUserSettingsMap: Map<
+    PayloadMapperBuiltInType,
+    UserSettingType[]
+  > = new Map([
     [PayloadMapperBuiltInType.ZENTIK_AUTHENTIK, []],
     [PayloadMapperBuiltInType.ZENTIK_SERVARR, []],
     [PayloadMapperBuiltInType.ZENTIK_RAILWAY, []],
-    [PayloadMapperBuiltInType.ZENTIK_GITHUB, [UserSettingType.GithubEventsFilter]],
+    [
+      PayloadMapperBuiltInType.ZENTIK_GITHUB,
+      [UserSettingType.GithubEventsFilter],
+    ],
     [PayloadMapperBuiltInType.ZENTIK_EXPO, [UserSettingType.ExpoKey]],
     [PayloadMapperBuiltInType.ZENTIK_STATUS_IO, []],
     [PayloadMapperBuiltInType.ZENTIK_INSTATUS, []],
@@ -65,14 +71,8 @@ export class BuiltinParserService {
       PayloadMapperBuiltInType.ZENTIK_RAILWAY,
       this.railwayParser,
     );
-    this.parsers.set(
-      PayloadMapperBuiltInType.ZENTIK_GITHUB,
-      this.githubParser,
-    );
-    this.parsers.set(
-      PayloadMapperBuiltInType.ZENTIK_EXPO,
-      this.expoParser,
-    );
+    this.parsers.set(PayloadMapperBuiltInType.ZENTIK_GITHUB, this.githubParser);
+    this.parsers.set(PayloadMapperBuiltInType.ZENTIK_EXPO, this.expoParser);
     this.parsers.set(
       PayloadMapperBuiltInType.ZENTIK_STATUS_IO,
       this.statusIoParser,
@@ -164,14 +164,20 @@ export class BuiltinParserService {
   /**
    * Gets the required user settings for a specific built-in parser type
    */
-  getRequiredUserSettings(builtInType: PayloadMapperBuiltInType): UserSettingType[] {
+  getRequiredUserSettings(
+    builtInType: PayloadMapperBuiltInType,
+  ): UserSettingType[] {
     return this.requiredUserSettingsMap.get(builtInType) || [];
   }
 
   /**
    * Transforms a payload using the specified parser
    */
-  async transformPayload(parserName: string, payload: any, options?: ParserOptions): Promise<CreateMessageDto | null> {
+  async transformPayload(
+    parserName: string,
+    payload: any,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto | null> {
     const parser = this.getParser(parserName);
 
     const isValid = await parser.validate(payload, options);
@@ -186,7 +192,11 @@ export class BuiltinParserService {
   /**
    * Validates a payload for a specific parser
    */
-  async validatePayload(parserName: string, payload: any, options?: ParserOptions): Promise<boolean> {
+  async validatePayload(
+    parserName: string,
+    payload: any,
+    options?: ParserOptions,
+  ): Promise<boolean> {
     try {
       const parser = this.getParser(parserName);
       return await parser.validate(payload, options);

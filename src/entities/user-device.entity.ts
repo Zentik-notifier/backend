@@ -99,7 +99,10 @@ export class UserDevice {
     description:
       'Optional JSON-serialized metadata for the device (app versions, build info, etc.)',
   })
-  @ApiProperty({ required: false, description: 'Serialized metadata JSON for this device' })
+  @ApiProperty({
+    required: false,
+    description: 'Serialized metadata JSON for this device',
+  })
   @Column({ type: 'text', nullable: true })
   metadata?: string | null;
 

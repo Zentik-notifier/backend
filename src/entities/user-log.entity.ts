@@ -44,5 +44,3 @@ export class UserLog {
   @CreateDateColumn()
   createdAt: Date;
 }
-
-

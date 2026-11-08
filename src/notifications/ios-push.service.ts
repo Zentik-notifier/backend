@@ -368,16 +368,16 @@ export class IOSPushService {
     if (isSelfDownload) {
       // Minimal payload: no encrypted blob and no sensitive fields in the root
       // Add explicit selfDownload flag for clients to fetch content from the server
-      (payload as any).selfDownload = true;
+      payload.selfDownload = true;
     } else if (device && device.publicKey) {
       sensitive = {
         ...sensitivePayload,
       };
 
-      if (!!sensitiveActions.length) {
+      if (sensitiveActions.length) {
         sensitive.a = sensitiveActions;
       }
-      if (!!publicActions.length) {
+      if (publicActions.length) {
         payload.a = publicActions;
       }
 
@@ -394,10 +394,10 @@ export class IOSPushService {
         ...payload,
         ...sensitivePayload,
       };
-      if (!!allActions.length) {
+      if (allActions.length) {
         payload.a = allActions; // actions
       }
-      if (!!message.attachments?.length) {
+      if (message.attachments?.length) {
         payload.att = this.formatAttachments(message.attachments || []); // attachmentData as string array
       }
     }
@@ -706,7 +706,7 @@ export class IOSPushService {
                       privatizedPayload.push(retryPrivatizedPayload);
                     }
 
-                    const retryResult = await this.provider!.send(
+                    const retryResult = await this.provider.send(
                       notification_apn,
                       token,
                     );
@@ -775,7 +775,7 @@ export class IOSPushService {
 
                     privatizedPayload.push(selfDownloadPrivatized);
 
-                    const selfDownloadResult = await this.provider!.send(
+                    const selfDownloadResult = await this.provider.send(
                       selfDownloadNotification,
                       token,
                     );
@@ -979,8 +979,6 @@ export class IOSPushService {
     }
 
     const results: NotificationResult[] = [];
-    let payloadTooLargeDetected = false;
-    let retryAttempted = false;
 
     const sendVariant = async (
       deliveryStrategy: IosDeliveryStrategy,
@@ -1041,7 +1039,6 @@ export class IOSPushService {
             reason === 'PayloadTooLarge'
           ) {
             entry.payloadTooLarge = true;
-            payloadTooLargeDetected = true;
           }
         }
       } else {
@@ -1055,7 +1052,7 @@ export class IOSPushService {
 
     try {
       // 1) First attempt: encrypted (when present)
-      let primaryResult = await sendVariant(
+      const primaryResult = await sendVariant(
         IosDeliveryStrategy.ENCRYPTED,
         payloadVariants.encrypted,
       );
@@ -1068,7 +1065,6 @@ export class IOSPushService {
         payloadVariants.unencrypted
       ) {
         // 2) Retry with unencrypted payload, when available
-        retryAttempted = true;
         this.logger.warn(
           `📦 PayloadTooLarge on encrypted, retrying with unencrypted for ${subToken}`,
         );
@@ -1093,7 +1089,6 @@ export class IOSPushService {
 
       // 3) selfDownload fallback when required and available
       if (needSelfDownloadFallback && payloadVariants.selfDownload) {
-        retryAttempted = true;
         this.logger.warn(
           `📦 Persistent PayloadTooLarge, using selfDownload fallback for ${subToken}`,
         );
@@ -1121,7 +1116,6 @@ export class IOSPushService {
           payloadVariants.unencrypted,
         );
         if (unResult.payloadTooLarge && payloadVariants.selfDownload) {
-          retryAttempted = true;
           this.logger.warn(
             `📦 PayloadTooLarge on unencrypted, using selfDownload fallback for ${subToken}`,
           );
@@ -1185,7 +1179,7 @@ export class IOSPushService {
       this.logger.error('Error sending prebuilt via APNs:', error);
       return {
         success: false,
-        error: (error as any)?.message || 'APNs prebuilt send failed',
+        error: error?.message || 'APNs prebuilt send failed',
       };
     }
   }

@@ -30,11 +30,15 @@ export class AdminNotificationsService implements OnModuleInit {
     private bucketRepository: Repository<Bucket>,
     private messagesService: MessagesService,
     private eventsService: EventsService,
-  ) { }
+  ) {}
 
   onModuleInit() {
-    this.eventsService.onEventCreated((event) => this.handleEventCreated(event));
-    this.logger.log('Admin notifications service initialized and subscribed to events');
+    this.eventsService.onEventCreated((event) =>
+      this.handleEventCreated(event),
+    );
+    this.logger.log(
+      'Admin notifications service initialized and subscribed to events',
+    );
   }
 
   async handleEventCreated(event: Event): Promise<void> {
@@ -106,16 +110,18 @@ export class AdminNotificationsService implements OnModuleInit {
     try {
       const adminBucket = await this.getAdminBucket();
       if (!adminBucket) {
-        this.logger.warn('Cannot send admin notification: no admin bucket found');
+        this.logger.warn(
+          'Cannot send admin notification: no admin bucket found',
+        );
         return;
       }
 
       const bucketWithUser = adminBucket.user
         ? adminBucket
         : await this.bucketRepository.findOne({
-          where: { id: adminBucket.id },
-          relations: ['user'],
-        });
+            where: { id: adminBucket.id },
+            relations: ['user'],
+          });
 
       if (!bucketWithUser || !bucketWithUser.user) {
         this.logger.error('Admin bucket has no owner user');
@@ -131,7 +137,7 @@ export class AdminNotificationsService implements OnModuleInit {
           title: this.formatEventTitle(event.type),
           body: this.formatEventMessage(event, eventDetails),
           userIds: adminUserIds, // Send to all subscribed admins
-          deliveryType: NotificationDeliveryType.NORMAL
+          deliveryType: NotificationDeliveryType.NORMAL,
         },
         bucketWithUser.user.id,
         true, // Skip event tracking to prevent infinite loops
@@ -141,10 +147,7 @@ export class AdminNotificationsService implements OnModuleInit {
         `Created admin notification message ${message.id} for event ${event.id} to ${adminUserIds.length} admin(s): ${adminUserIds.join(', ')} | Notifications: ${notificationsCount}`,
       );
     } catch (error) {
-      this.logger.error(
-        `Error sending notification to admins:`,
-        error,
-      );
+      this.logger.error(`Error sending notification to admins:`, error);
     }
   }
 
@@ -158,9 +161,9 @@ export class AdminNotificationsService implements OnModuleInit {
       if (user) {
         details.username = user.username;
         details.email = user.email;
-        details.userFullName = [user.firstName, user.lastName]
-          .filter(Boolean)
-          .join(' ') || user.username;
+        details.userFullName =
+          [user.firstName, user.lastName].filter(Boolean).join(' ') ||
+          user.username;
       }
     }
 
@@ -218,9 +221,12 @@ export class AdminNotificationsService implements OnModuleInit {
       [EventType.DEVICE_UNREGISTER]: '📱 Device Unregistered',
       [EventType.ACCOUNT_DELETE]: '⚠️ Account Deleted',
       [EventType.BUCKET_DELETION]: '⚠️ Bucket Deleted',
-      [EventType.SYSTEM_TOKEN_REQUEST_CREATED]: '🔑 System Token Request Created',
-      [EventType.SYSTEM_TOKEN_REQUEST_APPROVED]: '✅ System Token Request Approved',
-      [EventType.SYSTEM_TOKEN_REQUEST_DECLINED]: '❌ System Token Request Declined',
+      [EventType.SYSTEM_TOKEN_REQUEST_CREATED]:
+        '🔑 System Token Request Created',
+      [EventType.SYSTEM_TOKEN_REQUEST_APPROVED]:
+        '✅ System Token Request Approved',
+      [EventType.SYSTEM_TOKEN_REQUEST_DECLINED]:
+        '❌ System Token Request Declined',
       [EventType.USER_FEEDBACK]: '💬 User Feedback',
       [EventType.EMAIL_SENT]: '📧 Email Sent',
       [EventType.EMAIL_FAILED]: '📧 Email Failed',

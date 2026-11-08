@@ -66,7 +66,10 @@ export class ExternalNotifySystemResolver {
     @Parent() system: ExternalNotifySystem,
     @GetUser('id') userId: string,
   ) {
-    return this.externalNotifySystemService.calculatePermissions(system, userId);
+    return this.externalNotifySystemService.calculatePermissions(
+      system,
+      userId,
+    );
   }
 
   @Query(() => [EntityPermission])

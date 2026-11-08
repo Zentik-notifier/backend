@@ -1,8 +1,18 @@
 import { Field, ID, InputType, PartialType } from '@nestjs/graphql';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsNotEmpty, IsOptional, IsString, ValidateNested } from 'class-validator';
-import { ChangelogEntryInput, CreateChangelogInput } from './create-changelog.dto';
+import {
+  IsArray,
+  IsBoolean,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
+import {
+  ChangelogEntryInput,
+  CreateChangelogInput,
+} from './create-changelog.dto';
 
 @InputType()
 export class UpdateChangelogInput extends PartialType(CreateChangelogInput) {

@@ -93,7 +93,10 @@ export interface InstatusComponentWebhook {
   component: InstatusComponent;
 }
 
-export type InstatusWebhookPayload = InstatusIncidentWebhook | InstatusMaintenanceWebhook | InstatusComponentWebhook;
+export type InstatusWebhookPayload =
+  | InstatusIncidentWebhook
+  | InstatusMaintenanceWebhook
+  | InstatusComponentWebhook;
 
 @Injectable()
 export class InstatusParser implements IBuiltinParser {
@@ -110,7 +113,9 @@ export class InstatusParser implements IBuiltinParser {
   }
 
   async validate(payload: any, options?: ParserOptions): Promise<boolean> {
-    return new Promise(resolve => resolve(this.syncValidate(payload, options)));
+    return new Promise((resolve) =>
+      resolve(this.syncValidate(payload, options)),
+    );
   }
 
   private syncValidate(payload: any, options?: ParserOptions): boolean {
@@ -123,11 +128,17 @@ export class InstatusParser implements IBuiltinParser {
     );
   }
 
-  async parse(payload: InstatusWebhookPayload, options?: ParserOptions): Promise<CreateMessageDto> {
-    return new Promise(resolve => resolve(this.syncParse(payload, options)));
+  async parse(
+    payload: InstatusWebhookPayload,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
+    return new Promise((resolve) => resolve(this.syncParse(payload, options)));
   }
 
-  private syncParse(payload: InstatusWebhookPayload, options?: ParserOptions): CreateMessageDto {
+  private syncParse(
+    payload: InstatusWebhookPayload,
+    options?: ParserOptions,
+  ): CreateMessageDto {
     try {
       return this.createMessage(payload);
     } catch (error) {
@@ -142,19 +153,21 @@ export class InstatusParser implements IBuiltinParser {
     const hasComponentUpdate = 'component_update' in payload;
 
     if (hasIncident) {
-      return this.createIncidentMessage(payload as InstatusIncidentWebhook);
+      return this.createIncidentMessage(payload);
     } else if (hasMaintenance) {
-      return this.createMaintenanceMessage(payload as InstatusMaintenanceWebhook);
+      return this.createMaintenanceMessage(payload);
     } else if (hasComponentUpdate) {
-      return this.createComponentUpdateMessage(payload as InstatusComponentWebhook);
+      return this.createComponentUpdateMessage(payload);
     }
 
     return this.createErrorMessage(payload);
   }
 
-  private createIncidentMessage(payload: InstatusIncidentWebhook): CreateMessageDto {
+  private createIncidentMessage(
+    payload: InstatusIncidentWebhook,
+  ): CreateMessageDto {
     const { incident, page } = payload;
-    
+
     const title = `🚨 Incident: ${incident.name}`;
     const lines: string[] = [];
 
@@ -164,7 +177,8 @@ export class InstatusParser implements IBuiltinParser {
     }
 
     if (incident.incident_updates && incident.incident_updates.length > 0) {
-      const latestUpdate = incident.incident_updates[incident.incident_updates.length - 1];
+      const latestUpdate =
+        incident.incident_updates[incident.incident_updates.length - 1];
       if (latestUpdate.body) {
         lines.push('');
         lines.push('Latest Update:');
@@ -182,7 +196,10 @@ export class InstatusParser implements IBuiltinParser {
     lines.push(`🔗 View Incident: ${incident.url}`);
     lines.push(`📊 Status Page: ${page.url}`);
 
-    const deliveryType = this.getIncidentDeliveryType(incident.status, incident.resolved_at);
+    const deliveryType = this.getIncidentDeliveryType(
+      incident.status,
+      incident.resolved_at,
+    );
 
     return {
       title,
@@ -192,9 +209,11 @@ export class InstatusParser implements IBuiltinParser {
     } as CreateMessageDto;
   }
 
-  private createMaintenanceMessage(payload: InstatusMaintenanceWebhook): CreateMessageDto {
+  private createMaintenanceMessage(
+    payload: InstatusMaintenanceWebhook,
+  ): CreateMessageDto {
     const { maintenance, page } = payload;
-    
+
     const title = `🔧 Maintenance: ${maintenance.name}`;
     const lines: string[] = [];
 
@@ -206,8 +225,14 @@ export class InstatusParser implements IBuiltinParser {
       lines.push(`Duration: ${maintenance.duration}`);
     }
 
-    if (maintenance.maintenance_updates && maintenance.maintenance_updates.length > 0) {
-      const latestUpdate = maintenance.maintenance_updates[maintenance.maintenance_updates.length - 1];
+    if (
+      maintenance.maintenance_updates &&
+      maintenance.maintenance_updates.length > 0
+    ) {
+      const latestUpdate =
+        maintenance.maintenance_updates[
+          maintenance.maintenance_updates.length - 1
+        ];
       if (latestUpdate.body) {
         lines.push('');
         lines.push('Latest Update:');
@@ -233,19 +258,25 @@ export class InstatusParser implements IBuiltinParser {
     } as CreateMessageDto;
   }
 
-  private createComponentUpdateMessage(payload: InstatusComponentWebhook): CreateMessageDto {
+  private createComponentUpdateMessage(
+    payload: InstatusComponentWebhook,
+  ): CreateMessageDto {
     const { component, component_update, page } = payload;
-    
+
     const statusIcon = this.getComponentStatusIcon(component_update.new_status);
     const title = `${statusIcon} Component Update: ${component.name}`;
     const lines: string[] = [];
 
-    lines.push(`New Status: ${this.formatComponentStatus(component_update.new_status)}`);
+    lines.push(
+      `New Status: ${this.formatComponentStatus(component_update.new_status)}`,
+    );
     lines.push(`Component: ${component.name}`);
     lines.push('');
     lines.push(`📊 Status Page: ${page.url}`);
 
-    const deliveryType = this.getComponentDeliveryType(component_update.new_status);
+    const deliveryType = this.getComponentDeliveryType(
+      component_update.new_status,
+    );
 
     return {
       title,
@@ -257,45 +288,48 @@ export class InstatusParser implements IBuiltinParser {
 
   private formatStatus(status: string): string {
     const statusMap: Record<string, string> = {
-      'INVESTIGATING': '🔍 Investigating',
-      'IDENTIFIED': '⚠️ Identified',
-      'MONITORING': '👁️ Monitoring',
-      'RESOLVED': '✅ Resolved',
+      INVESTIGATING: '🔍 Investigating',
+      IDENTIFIED: '⚠️ Identified',
+      MONITORING: '👁️ Monitoring',
+      RESOLVED: '✅ Resolved',
     };
     return statusMap[status] || status;
   }
 
   private formatMaintenanceStatus(status: string): string {
     const statusMap: Record<string, string> = {
-      'NOTSTARTEDYET': '⏰ Not Started Yet',
-      'INPROGRESS': '🔄 In Progress',
-      'COMPLETED': '✅ Completed',
+      NOTSTARTEDYET: '⏰ Not Started Yet',
+      INPROGRESS: '🔄 In Progress',
+      COMPLETED: '✅ Completed',
     };
     return statusMap[status] || status;
   }
 
   private formatComponentStatus(status: string): string {
     const statusMap: Record<string, string> = {
-      'OPERATIONAL': '✅ Operational',
-      'UNDERMAINTENANCE': '🔧 Under Maintenance',
-      'DEGRADEDPERFORMANCE': '⚠️ Degraded Performance',
-      'PARTIALOUTAGE': '🔴 Partial Outage',
-      'MAJOROUTAGE': '🚨 Major Outage',
+      OPERATIONAL: '✅ Operational',
+      UNDERMAINTENANCE: '🔧 Under Maintenance',
+      DEGRADEDPERFORMANCE: '⚠️ Degraded Performance',
+      PARTIALOUTAGE: '🔴 Partial Outage',
+      MAJOROUTAGE: '🚨 Major Outage',
     };
     return statusMap[status] || status;
   }
 
   private formatImpact(impact: string): string {
-    return impact.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, l => l.toUpperCase());
+    return impact
+      .replace(/_/g, ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (l) => l.toUpperCase());
   }
 
   private getComponentStatusIcon(status: string): string {
     const iconMap: Record<string, string> = {
-      'OPERATIONAL': '✅',
-      'UNDERMAINTENANCE': '🔧',
-      'DEGRADEDPERFORMANCE': '⚠️',
-      'PARTIALOUTAGE': '🔴',
-      'MAJOROUTAGE': '🚨',
+      OPERATIONAL: '✅',
+      UNDERMAINTENANCE: '🔧',
+      DEGRADEDPERFORMANCE: '⚠️',
+      PARTIALOUTAGE: '🔴',
+      MAJOROUTAGE: '🚨',
     };
     return iconMap[status] || '📢';
   }
@@ -309,14 +343,17 @@ export class InstatusParser implements IBuiltinParser {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        timeZoneName: 'short'
+        timeZoneName: 'short',
       });
     } catch {
       return dateTimeStr;
     }
   }
 
-  private getIncidentDeliveryType(status: string, resolvedAt: string): NotificationDeliveryType {
+  private getIncidentDeliveryType(
+    status: string,
+    resolvedAt: string,
+  ): NotificationDeliveryType {
     if (resolvedAt) {
       return NotificationDeliveryType.NORMAL;
     }
@@ -347,4 +384,3 @@ export class InstatusParser implements IBuiltinParser {
     } as CreateMessageDto;
   }
 }
-

@@ -105,7 +105,7 @@ describe('BucketsService', () => {
           useValue: {
             findOne: jest.fn().mockResolvedValue({
               id: 'user-1',
-              role: UserRole.USER
+              role: UserRole.USER,
             }),
           },
         },
@@ -148,7 +148,9 @@ describe('BucketsService', () => {
         {
           provide: UrlBuilderService,
           useValue: {
-            buildAttachmentUrl: jest.fn().mockReturnValue('/api/v1/attachments/public/attachment-1.png'),
+            buildAttachmentUrl: jest
+              .fn()
+              .mockReturnValue('/api/v1/attachments/public/attachment-1.png'),
           },
         },
         {
@@ -173,9 +175,7 @@ describe('BucketsService', () => {
     userBucketRepository = module.get<Repository<UserBucket>>(
       getRepositoryToken(UserBucket),
     );
-    userRepository = module.get<Repository<User>>(
-      getRepositoryToken(User),
-    );
+    userRepository = module.get<Repository<User>>(getRepositoryToken(User));
     entityPermissionService = module.get<EntityPermissionService>(
       EntityPermissionService,
     );
@@ -199,10 +199,10 @@ describe('BucketsService', () => {
       expect(attachmentsService.generateAndSaveBucketIcon).toHaveBeenCalled();
       expect(bucketsRepository.update).toHaveBeenCalledWith(
         expect.any(String),
-        { 
+        {
           iconAttachmentUuid: 'attachment-1',
-          iconUrl: expect.stringContaining('/api/v1/attachments/')
-        }
+          iconUrl: expect.stringContaining('/api/v1/attachments/'),
+        },
       );
       expect(result).toBeDefined();
     });
@@ -283,7 +283,12 @@ describe('BucketsService', () => {
 
       expect(bucketsRepository.findOne).toHaveBeenCalledWith({
         where: { id: 'bucket-1' },
-        relations: ['messages', 'messages.bucket', 'user', 'externalNotifySystem'],
+        relations: [
+          'messages',
+          'messages.bucket',
+          'user',
+          'externalNotifySystem',
+        ],
       });
       expect(result).toEqual(mockBucket);
     });
@@ -355,7 +360,7 @@ describe('BucketsService', () => {
     it('should not regenerate icon if no relevant fields changed', async () => {
       // Reset mocks
       jest.clearAllMocks();
-      
+
       // Mock bucket with same values as update DTO
       const unchangedBucket = {
         ...mockBucket,
@@ -363,11 +368,11 @@ describe('BucketsService', () => {
         color: '#00FF00',
         icon: 'same-icon.png',
       };
-      
+
       jest
         .spyOn(bucketsRepository, 'findOne')
         .mockResolvedValue(unchangedBucket as any);
-      
+
       // Update with same values (no changes to name, color, or icon)
       const sameValuesDto: UpdateBucketDto = {
         description: 'Only description changed',
@@ -376,18 +381,20 @@ describe('BucketsService', () => {
       await service.update('bucket-1', 'user-1', sameValuesDto);
 
       // Icon should NOT be regenerated since name/color/icon didn't change
-      expect(attachmentsService.generateAndSaveBucketIcon).not.toHaveBeenCalled();
+      expect(
+        attachmentsService.generateAndSaveBucketIcon,
+      ).not.toHaveBeenCalled();
       expect(bucketsRepository.update).toHaveBeenCalled();
     });
 
     it('should regenerate icon when name changes', async () => {
       jest.clearAllMocks();
-      
+
       const bucketWithDifferentName = {
         ...mockBucket,
         name: 'Old Name',
       };
-      
+
       jest
         .spyOn(bucketsRepository, 'findOne')
         .mockResolvedValue(bucketWithDifferentName as any);
@@ -403,12 +410,12 @@ describe('BucketsService', () => {
 
     it('should regenerate icon when color changes', async () => {
       jest.clearAllMocks();
-      
+
       const bucketWithDifferentColor = {
         ...mockBucket,
         color: '#FF0000',
       };
-      
+
       jest
         .spyOn(bucketsRepository, 'findOne')
         .mockResolvedValue(bucketWithDifferentColor as any);
@@ -424,12 +431,12 @@ describe('BucketsService', () => {
 
     it('should regenerate icon when icon URL changes', async () => {
       jest.clearAllMocks();
-      
+
       const bucketWithDifferentIcon = {
         ...mockBucket,
         icon: 'old-icon.png',
       };
-      
+
       jest
         .spyOn(bucketsRepository, 'findOne')
         .mockResolvedValue(bucketWithDifferentIcon as any);
@@ -445,13 +452,17 @@ describe('BucketsService', () => {
 
     it('should handle generateIconWithInitials parameter correctly', async () => {
       jest.clearAllMocks();
-      
+
       const updateWithGenerateIconWithInitials: UpdateBucketDto = {
         name: 'New Name',
         generateIconWithInitials: false,
       };
 
-      await service.update('bucket-1', 'user-1', updateWithGenerateIconWithInitials);
+      await service.update(
+        'bucket-1',
+        'user-1',
+        updateWithGenerateIconWithInitials,
+      );
 
       // Verify icon generation was called with the correct generateIconWithInitials parameter
       expect(attachmentsService.generateAndSaveBucketIcon).toHaveBeenCalledWith(
@@ -466,7 +477,7 @@ describe('BucketsService', () => {
 
     it('should update bucket when user has admin permissions', async () => {
       jest.clearAllMocks();
-      
+
       const mockSharedBucket = {
         ...mockBucket,
         user: { ...mockUser, id: 'user-2' } as any,
@@ -474,7 +485,8 @@ describe('BucketsService', () => {
       jest
         .spyOn(bucketsRepository, 'findOne')
         .mockResolvedValueOnce(mockSharedBucket as any) // First call in update method
-        .mockResolvedValueOnce({ // Second call after update
+        .mockResolvedValueOnce({
+          // Second call after update
           ...mockSharedBucket,
           ...mockUpdateBucketDto,
           iconAttachmentUuid: 'attachment-1',
@@ -731,11 +743,13 @@ describe('BucketsService', () => {
 
     it('should grant all permissions to bucket owner', async () => {
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockOwner as any);
-      jest.spyOn(entityPermissionService, 'getResourcePermissions').mockResolvedValue([]);
+      jest
+        .spyOn(entityPermissionService, 'getResourcePermissions')
+        .mockResolvedValue([]);
 
       const permissions = await service.calculateBucketPermissions(
         mockBucketForPermissions as Bucket,
-        'owner-id'
+        'owner-id',
       );
 
       expect(permissions).toEqual({
@@ -756,11 +770,13 @@ describe('BucketsService', () => {
       };
 
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockAdmin as any);
-      jest.spyOn(entityPermissionService, 'getResourcePermissions').mockResolvedValue([]);
+      jest
+        .spyOn(entityPermissionService, 'getResourcePermissions')
+        .mockResolvedValue([]);
 
       const permissions = await service.calculateBucketPermissions(
         adminBucket as Bucket,
-        'admin-id'
+        'admin-id',
       );
 
       expect(permissions).toEqual({
@@ -780,12 +796,16 @@ describe('BucketsService', () => {
         isPublic: true,
       };
 
-      jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockRegularUser as any);
-      jest.spyOn(entityPermissionService, 'getResourcePermissions').mockResolvedValue([]);
+      jest
+        .spyOn(userRepository, 'findOne')
+        .mockResolvedValue(mockRegularUser as any);
+      jest
+        .spyOn(entityPermissionService, 'getResourcePermissions')
+        .mockResolvedValue([]);
 
       const permissions = await service.calculateBucketPermissions(
         publicBucket as Bucket,
-        'user-id'
+        'user-id',
       );
 
       expect(permissions).toEqual({
@@ -800,18 +820,22 @@ describe('BucketsService', () => {
     });
 
     it('should grant permissions based on explicit entity permissions', async () => {
-      jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockRegularUser as any);
-      jest.spyOn(entityPermissionService, 'getResourcePermissions').mockResolvedValue([
-        {
-          id: 'perm-1',
-          permissions: [Permission.WRITE, Permission.READ],
-          user: mockRegularUser as any,
-        } as any,
-      ]);
+      jest
+        .spyOn(userRepository, 'findOne')
+        .mockResolvedValue(mockRegularUser as any);
+      jest
+        .spyOn(entityPermissionService, 'getResourcePermissions')
+        .mockResolvedValue([
+          {
+            id: 'perm-1',
+            permissions: [Permission.WRITE, Permission.READ],
+            user: mockRegularUser as any,
+          } as any,
+        ]);
 
       const permissions = await service.calculateBucketPermissions(
         mockBucketForPermissions as Bucket,
-        'user-id'
+        'user-id',
       );
 
       expect(permissions).toEqual({
@@ -826,18 +850,22 @@ describe('BucketsService', () => {
     });
 
     it('should grant all permissions with ADMIN permission', async () => {
-      jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockRegularUser as any);
-      jest.spyOn(entityPermissionService, 'getResourcePermissions').mockResolvedValue([
-        {
-          id: 'perm-1',
-          permissions: [Permission.ADMIN],
-          user: mockRegularUser as any,
-        } as any,
-      ]);
+      jest
+        .spyOn(userRepository, 'findOne')
+        .mockResolvedValue(mockRegularUser as any);
+      jest
+        .spyOn(entityPermissionService, 'getResourcePermissions')
+        .mockResolvedValue([
+          {
+            id: 'perm-1',
+            permissions: [Permission.ADMIN],
+            user: mockRegularUser as any,
+          } as any,
+        ]);
 
       const permissions = await service.calculateBucketPermissions(
         mockBucketForPermissions as Bucket,
-        'user-id'
+        'user-id',
       );
 
       expect(permissions).toEqual({
@@ -852,12 +880,16 @@ describe('BucketsService', () => {
     });
 
     it('should deny all permissions for user without access', async () => {
-      jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockRegularUser as any);
-      jest.spyOn(entityPermissionService, 'getResourcePermissions').mockResolvedValue([]);
+      jest
+        .spyOn(userRepository, 'findOne')
+        .mockResolvedValue(mockRegularUser as any);
+      jest
+        .spyOn(entityPermissionService, 'getResourcePermissions')
+        .mockResolvedValue([]);
 
       const permissions = await service.calculateBucketPermissions(
         mockBucketForPermissions as Bucket,
-        'user-id'
+        'user-id',
       );
 
       expect(permissions).toEqual({
@@ -873,15 +905,17 @@ describe('BucketsService', () => {
 
     it('should calculate sharedCount correctly', async () => {
       jest.spyOn(userRepository, 'findOne').mockResolvedValue(mockOwner as any);
-      jest.spyOn(entityPermissionService, 'getResourcePermissions').mockResolvedValue([
-        { id: 'perm-1', permissions: [Permission.READ] } as any,
-        { id: 'perm-2', permissions: [Permission.WRITE] } as any,
-        { id: 'perm-3', permissions: [Permission.ADMIN] } as any,
-      ]);
+      jest
+        .spyOn(entityPermissionService, 'getResourcePermissions')
+        .mockResolvedValue([
+          { id: 'perm-1', permissions: [Permission.READ] } as any,
+          { id: 'perm-2', permissions: [Permission.WRITE] } as any,
+          { id: 'perm-3', permissions: [Permission.ADMIN] } as any,
+        ]);
 
       const permissions = await service.calculateBucketPermissions(
         mockBucketForPermissions as Bucket,
-        'owner-id'
+        'owner-id',
       );
 
       expect(permissions.sharedCount).toBe(3);

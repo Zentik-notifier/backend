@@ -11,7 +11,11 @@ import { AttachmentsResolver } from './attachments.resolver';
 import { AttachmentsService } from './attachments.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Attachment]), AuthModule, ServerManagerModule],
+  imports: [
+    TypeOrmModule.forFeature([Attachment]),
+    AuthModule,
+    ServerManagerModule,
+  ],
   controllers: [AttachmentsController],
   providers: [
     AttachmentsService,

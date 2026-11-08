@@ -35,10 +35,18 @@ export class ThrottlerUserOrIpGuard extends ThrottlerGuard {
     }
 
     // Otherwise, fall back to client IP (public routes)
-    const trustProxy = (await this.serverSettingsService.getSettingByType(ServerSettingType.RateLimitTrustProxyEnabled))?.valueBool ?? false;
+    const trustProxy =
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.RateLimitTrustProxyEnabled,
+        )
+      )?.valueBool ?? false;
     const fwdHeader = (
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.RateLimitForwardHeader))?.valueText ||
-      'x-forwarded-for'
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.RateLimitForwardHeader,
+        )
+      )?.valueText || 'x-forwarded-for'
     ).toLowerCase();
 
     let ip = '';

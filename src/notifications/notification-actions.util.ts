@@ -98,11 +98,10 @@ export function generateAutomaticActions(
     });
   }
 
-  const effectiveSnoozes = (message.snoozes && message.snoozes.length > 0)
-    ? message.snoozes
-    : (userSettings?.defaultSnoozes || []);
-
-  
+  const effectiveSnoozes =
+    message.snoozes && message.snoozes.length > 0
+      ? message.snoozes
+      : userSettings?.defaultSnoozes || [];
 
   if (effectiveSnoozes && effectiveSnoozes.length > 0) {
     effectiveSnoozes.forEach((snoozeMinutes) => {
@@ -122,11 +121,10 @@ export function generateAutomaticActions(
     });
   }
 
-  const effectivePostpones = (message.postpones && message.postpones.length > 0)
-    ? message.postpones
-    : (userSettings?.defaultPostpones || []);
-
-  
+  const effectivePostpones =
+    message.postpones && message.postpones.length > 0
+      ? message.postpones
+      : userSettings?.defaultPostpones || [];
 
   if (effectivePostpones && effectivePostpones.length > 0) {
     effectivePostpones.forEach((postponeMinutes) => {

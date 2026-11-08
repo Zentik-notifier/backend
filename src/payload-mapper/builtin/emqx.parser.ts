@@ -63,7 +63,9 @@ export class EmqxParser implements IBuiltinParser {
   }
 
   async validate(payload: any, options?: ParserOptions): Promise<boolean> {
-    return new Promise((resolve) => resolve(this.syncValidate(payload, options)));
+    return new Promise((resolve) =>
+      resolve(this.syncValidate(payload, options)),
+    );
   }
 
   private syncValidate(payload: any, _options?: ParserOptions): boolean {
@@ -97,11 +99,17 @@ export class EmqxParser implements IBuiltinParser {
     return allow.has(event);
   }
 
-  async parse(payload: EmqxWebhookPayload, options?: ParserOptions): Promise<CreateMessageDto> {
+  async parse(
+    payload: EmqxWebhookPayload,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
     return new Promise((resolve) => resolve(this.syncParse(payload, options)));
   }
 
-  private syncParse(payload: EmqxWebhookPayload, _options?: ParserOptions): CreateMessageDto {
+  private syncParse(
+    payload: EmqxWebhookPayload,
+    _options?: ParserOptions,
+  ): CreateMessageDto {
     const event = this.getEvent(payload) ?? 'unknown';
     const clientId = this.getClientId(payload);
     const username = this.safeString(payload.username);
@@ -128,7 +136,8 @@ export class EmqxParser implements IBuiltinParser {
     const qos = typeof payload.qos === 'number' ? payload.qos : undefined;
     if (qos !== undefined) bodyLines.push(`qos: ${qos}`);
 
-    if (typeof payload.retain === 'boolean') bodyLines.push(`retain: ${payload.retain}`);
+    if (typeof payload.retain === 'boolean')
+      bodyLines.push(`retain: ${payload.retain}`);
 
     const messageText = this.extractPayloadText(payload);
     if (messageText) bodyLines.push(`payload: ${messageText}`);
@@ -137,7 +146,8 @@ export class EmqxParser implements IBuiltinParser {
 
     return {
       title,
-      subtitle: subtitleParts.length > 0 ? subtitleParts.join(' • ') : undefined,
+      subtitle:
+        subtitleParts.length > 0 ? subtitleParts.join(' • ') : undefined,
       body: bodyLines.length > 0 ? bodyLines.join('\n') : undefined,
       deliveryType,
       bucketId: '', // Will be set by the service
@@ -156,7 +166,9 @@ export class EmqxParser implements IBuiltinParser {
 
   private getSubscriptionTopics(payload: EmqxWebhookPayload): string[] {
     if (Array.isArray(payload.topic_filters)) {
-      return payload.topic_filters.map((t) => this.safeString(t)).filter(Boolean) as string[];
+      return payload.topic_filters
+        .map((t) => this.safeString(t))
+        .filter(Boolean) as string[];
     }
     const single = this.safeString(payload.topic_filter);
     return single ? [single] : [];
@@ -171,12 +183,22 @@ export class EmqxParser implements IBuiltinParser {
     const e = event.toLowerCase();
 
     // High-signal events
-    if (e.includes('disconnected') || e.includes('auth') || e.includes('denied') || e.includes('error')) {
+    if (
+      e.includes('disconnected') ||
+      e.includes('auth') ||
+      e.includes('denied') ||
+      e.includes('error')
+    ) {
       return NotificationDeliveryType.CRITICAL;
     }
 
     // Noisy events can be silenced by default.
-    if (e.includes('message.publish') || e === 'publish' || e.includes('message.delivered') || e === 'delivered') {
+    if (
+      e.includes('message.publish') ||
+      e === 'publish' ||
+      e.includes('message.delivered') ||
+      e === 'delivered'
+    ) {
       return NotificationDeliveryType.SILENT;
     }
 
@@ -218,8 +240,10 @@ export class EmqxParser implements IBuiltinParser {
       const decoded = buf.toString('utf8');
 
       // Heuristic: require some printable chars.
-      const printableRatio = decoded.replace(/[\x09\x0A\x0D\x20-\x7E]/g, '').length / decoded.length;
-      if (!Number.isFinite(printableRatio) || printableRatio > 0.15) return undefined;
+      const printableRatio =
+        (decoded.match(/[^\t\n\r\x20-\x7E]/g) ?? []).length / decoded.length;
+      if (!Number.isFinite(printableRatio) || printableRatio > 0.15)
+        return undefined;
 
       return decoded;
     } catch {

@@ -41,8 +41,13 @@ const gqlLogger = new Logger('GraphQL');
         autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
         sortSchema: true,
         path: GRAPHQL_PATH,
-        formatError: (formattedError: GraphQLFormattedError, error: unknown): GraphQLFormattedError => {
-          const path = formattedError.path?.length ? formattedError.path.join('.') : 'unknown';
+        formatError: (
+          formattedError: GraphQLFormattedError,
+          error: unknown,
+        ): GraphQLFormattedError => {
+          const path = formattedError.path?.length
+            ? formattedError.path.join('.')
+            : 'unknown';
           gqlLogger.error(
             `GraphQL error [${path}]: ${formattedError.message}`,
             (error as Error)?.stack ?? String(error),

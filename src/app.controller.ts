@@ -22,7 +22,7 @@ export class AppController {
     private readonly emailService: EmailService,
     private readonly attachmentsService: AttachmentsService,
     private readonly serverSettingsService: ServerSettingsService,
-  ) { }
+  ) {}
 
   // In-memory cache for public endpoints
   private publicAppConfigCache: { data: any; fetchedAt: number } | null = null;
@@ -49,41 +49,49 @@ export class AppController {
 
   @Get('public/app-config')
   async getPublicAppConfig() {
-    try {
+    {
       // Serve from cache if fresh
       if (
         this.publicAppConfigCache &&
-        Date.now() - this.publicAppConfigCache.fetchedAt < AppController.PUBLIC_CACHE_TTL_MS
+        Date.now() - this.publicAppConfigCache.fetchedAt <
+          AppController.PUBLIC_CACHE_TTL_MS
       ) {
         return this.publicAppConfigCache.data;
       }
       const providers =
         await this.oauthProvidersService.findEnabledProvidersPublic();
       const emailEnabled = await this.emailService.isEmailEnabled();
-      const uploadEnabled = await this.attachmentsService.isAttachmentsEnabled();
-      const iconUploaderEnabled = await this.serverSettingsService.getBooleanValue(
-        ServerSettingType.IconUploaderEnabled,
-        true,
-      );
-      const systemTokenRequestsEnabled = await this.serverSettingsService.getBooleanValue(
-        ServerSettingType.EnableSystemTokenRequests,
-      );
-      const localRegistrationEnabled = await this.serverSettingsService.getBooleanValue(
-        ServerSettingType.LocalRegistrationEnabled,
-        false,
-      );
-      const socialRegistrationEnabled = await this.serverSettingsService.getBooleanValue(
-        ServerSettingType.SocialRegistrationEnabled,
-        false,
-      );
-      const socialLoginEnabled = await this.serverSettingsService.getBooleanValue(
-        ServerSettingType.SocialLoginEnabled,
-        true,
-      );
-      const externalNotifySystemsEnabled = await this.serverSettingsService.getBooleanValue(
-        ServerSettingType.ExternalNotifySystemsEnabled,
-        true,
-      );
+      const uploadEnabled =
+        await this.attachmentsService.isAttachmentsEnabled();
+      const iconUploaderEnabled =
+        await this.serverSettingsService.getBooleanValue(
+          ServerSettingType.IconUploaderEnabled,
+          true,
+        );
+      const systemTokenRequestsEnabled =
+        await this.serverSettingsService.getBooleanValue(
+          ServerSettingType.EnableSystemTokenRequests,
+        );
+      const localRegistrationEnabled =
+        await this.serverSettingsService.getBooleanValue(
+          ServerSettingType.LocalRegistrationEnabled,
+          false,
+        );
+      const socialRegistrationEnabled =
+        await this.serverSettingsService.getBooleanValue(
+          ServerSettingType.SocialRegistrationEnabled,
+          false,
+        );
+      const socialLoginEnabled =
+        await this.serverSettingsService.getBooleanValue(
+          ServerSettingType.SocialLoginEnabled,
+          true,
+        );
+      const externalNotifySystemsEnabled =
+        await this.serverSettingsService.getBooleanValue(
+          ServerSettingType.ExternalNotifySystemsEnabled,
+          true,
+        );
 
       const response = {
         oauthProviders: providers,
@@ -99,8 +107,6 @@ export class AppController {
 
       this.publicAppConfigCache = { data: response, fetchedAt: Date.now() };
       return response;
-    } catch (error) {
-      throw error;
     }
   }
 

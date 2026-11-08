@@ -59,22 +59,36 @@ export class ServerManagerService implements OnModuleInit {
 
   async onModuleInit() {
     // Load backup configuration from ServerSettings
-    const storagePath = (await this.serverSettingsService.getSettingByType(ServerSettingType.BackupStoragePath))?.valueText 
-      || this.configService.get<string>('BACKUP_STORAGE_PATH') 
-      || '/var/backups/zentik';
-    const maxToKeep = (await this.serverSettingsService.getSettingByType(ServerSettingType.BackupMaxToKeep))?.valueNumber 
-      || this.configService.get<number>('BACKUP_MAX_TO_KEEP') 
-      || 10;
-    
+    const storagePath =
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.BackupStoragePath,
+        )
+      )?.valueText ||
+      this.configService.get<string>('BACKUP_STORAGE_PATH') ||
+      '/var/backups/zentik';
+    const maxToKeep =
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.BackupMaxToKeep,
+        )
+      )?.valueNumber ||
+      this.configService.get<number>('BACKUP_MAX_TO_KEEP') ||
+      10;
+
     // Update config with ServerSettings values
     this.config.storagePath = storagePath;
     this.config.maxToKeep = maxToKeep;
-    
+
     // Ensure backup directory exists with updated path
     this.ensureBackupDirectory();
-    
+
     const backupEnabled =
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.BackupEnabled))?.valueBool ?? false;
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.BackupEnabled,
+        )
+      )?.valueBool ?? false;
 
     if (!backupEnabled) {
       this.logger.log('Database backup disabled');
@@ -82,9 +96,14 @@ export class ServerManagerService implements OnModuleInit {
     }
 
     // Execute backup on startup if configured
-    const executeOnStartSetting = await this.serverSettingsService.getSettingByType(ServerSettingType.BackupExecuteOnStart);
-    const executeOnStart = executeOnStartSetting?.valueBool 
-      ?? ((this.configService.get<string>('BACKUP_EXECUTE_ON_START') === 'true') || true);
+    const executeOnStartSetting =
+      await this.serverSettingsService.getSettingByType(
+        ServerSettingType.BackupExecuteOnStart,
+      );
+    const executeOnStart =
+      executeOnStartSetting?.valueBool ??
+      (this.configService.get<string>('BACKUP_EXECUTE_ON_START') === 'true' ||
+        true);
     if (executeOnStart) {
       this.logger.log('Executing initial database backup on startup...');
       this.handleBackup().catch((error) => {
@@ -94,7 +113,11 @@ export class ServerManagerService implements OnModuleInit {
 
     // Single backup cron job
     const cronExpr =
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.BackupCronJob))?.valueText || '0 */12 * * *';
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.BackupCronJob,
+        )
+      )?.valueText || '0 */12 * * *';
     const backupJob = new CronJob(cronExpr, () => this.handleBackup());
     this.schedulerRegistry.addCronJob('databaseBackup', backupJob);
     backupJob.start();
@@ -179,39 +202,57 @@ export class ServerManagerService implements OnModuleInit {
       const compressCommand = `gzip "${backupPath}"`;
       try {
         const { stderr: compressStderr } = await execAsync(compressCommand);
-        if (compressStderr && !compressStderr.trim() && !compressStderr.includes('gzip:')) {
+        if (
+          compressStderr &&
+          !compressStderr.trim() &&
+          !compressStderr.includes('gzip:')
+        ) {
           this.logger.warn(`gzip warning: ${compressStderr}`);
         }
       } catch (compressError: any) {
         // If compression fails, throw error - backup must be compressed
-        this.logger.error(`Failed to compress backup: ${compressError.message}`);
+        this.logger.error(
+          `Failed to compress backup: ${compressError.message}`,
+        );
         // Clean up uncompressed file if compression failed
         if (fs.existsSync(backupPath)) {
           try {
             fs.unlinkSync(backupPath);
-            this.logger.debug('Removed uncompressed backup file after compression failure');
+            this.logger.debug(
+              'Removed uncompressed backup file after compression failure',
+            );
           } catch (unlinkError) {
-            this.logger.warn(`Failed to remove uncompressed backup: ${unlinkError.message}`);
+            this.logger.warn(
+              `Failed to remove uncompressed backup: ${unlinkError.message}`,
+            );
           }
         }
-        throw new Error(`Backup compression failed: ${compressError.message}. Make sure 'gzip' is installed and the backup directory is writable.`);
+        throw new Error(
+          `Backup compression failed: ${compressError.message}. Make sure 'gzip' is installed and the backup directory is writable.`,
+        );
       }
 
       // Verify compressed file was created
       const finalBackupPath = `${backupPath}.gz`;
       if (!fs.existsSync(finalBackupPath)) {
-        throw new Error('Compressed backup file was not created after gzip command');
+        throw new Error(
+          'Compressed backup file was not created after gzip command',
+        );
       }
 
       // Verify the original uncompressed file was removed (gzip should delete it)
       if (fs.existsSync(backupPath)) {
-        this.logger.warn('Original uncompressed backup file still exists after compression');
+        this.logger.warn(
+          'Original uncompressed backup file still exists after compression',
+        );
         // Remove it manually to avoid leaving uncompressed files
         try {
           fs.unlinkSync(backupPath);
           this.logger.debug('Removed leftover uncompressed backup file');
         } catch (unlinkError) {
-          this.logger.warn(`Failed to remove leftover uncompressed backup: ${unlinkError.message}`);
+          this.logger.warn(
+            `Failed to remove leftover uncompressed backup: ${unlinkError.message}`,
+          );
         }
       }
 
@@ -257,10 +298,7 @@ export class ServerManagerService implements OnModuleInit {
       // Collect all backup files with their metadata
       // Only include compressed .sql.gz files (ignore uncompressed .sql files)
       for (const file of files) {
-        if (
-          file.startsWith('zentik_backup_') &&
-          file.endsWith('.sql.gz')
-        ) {
+        if (file.startsWith('zentik_backup_') && file.endsWith('.sql.gz')) {
           const filePath = path.join(this.config.storagePath, file);
           const stats = fs.statSync(filePath);
 
@@ -276,12 +314,16 @@ export class ServerManagerService implements OnModuleInit {
         ) {
           // Remove any leftover uncompressed .sql files (should not exist)
           const filePath = path.join(this.config.storagePath, file);
-          this.logger.warn(`Found uncompressed backup file during cleanup, removing: ${file}`);
+          this.logger.warn(
+            `Found uncompressed backup file during cleanup, removing: ${file}`,
+          );
           try {
             fs.unlinkSync(filePath);
             this.logger.debug(`Removed uncompressed backup: ${file}`);
           } catch (unlinkError) {
-            this.logger.error(`Failed to remove uncompressed backup ${file}: ${unlinkError.message}`);
+            this.logger.error(
+              `Failed to remove uncompressed backup ${file}: ${unlinkError.message}`,
+            );
           }
         }
       }
@@ -341,13 +383,15 @@ export class ServerManagerService implements OnModuleInit {
   /**
    * List all backup files in the storage directory
    */
-  async listBackups(): Promise<Array<{
-    filename: string;
-    path: string;
-    size: string;
-    sizeBytes: number;
-    createdAt: Date;
-  }>> {
+  async listBackups(): Promise<
+    Array<{
+      filename: string;
+      path: string;
+      size: string;
+      sizeBytes: number;
+      createdAt: Date;
+    }>
+  > {
     try {
       const files = fs.readdirSync(this.config.storagePath);
       const backupFiles: Array<{
@@ -360,10 +404,7 @@ export class ServerManagerService implements OnModuleInit {
 
       // Only list compressed backup files (.sql.gz)
       for (const file of files) {
-        if (
-          file.startsWith('zentik_backup_') &&
-          file.endsWith('.sql.gz')
-        ) {
+        if (file.startsWith('zentik_backup_') && file.endsWith('.sql.gz')) {
           const filePath = path.join(this.config.storagePath, file);
           const stats = fs.statSync(filePath);
 
@@ -381,12 +422,16 @@ export class ServerManagerService implements OnModuleInit {
         ) {
           // Remove any leftover uncompressed .sql files (should not exist)
           const filePath = path.join(this.config.storagePath, file);
-          this.logger.warn(`Found uncompressed backup file during listing, removing: ${file}`);
+          this.logger.warn(
+            `Found uncompressed backup file during listing, removing: ${file}`,
+          );
           try {
             fs.unlinkSync(filePath);
             this.logger.debug(`Removed uncompressed backup: ${file}`);
           } catch (unlinkError) {
-            this.logger.error(`Failed to remove uncompressed backup ${file}: ${unlinkError.message}`);
+            this.logger.error(
+              `Failed to remove uncompressed backup ${file}: ${unlinkError.message}`,
+            );
           }
         }
       }
@@ -472,7 +517,7 @@ export class ServerManagerService implements OnModuleInit {
    */
   async restartServer(): Promise<{ success: boolean; message: string }> {
     this.logger.warn('Server restart requested');
-    
+
     try {
       // Schedule the restart after a short delay to allow the response to be sent
       setTimeout(async () => {
@@ -488,7 +533,8 @@ export class ServerManagerService implements OnModuleInit {
 
       return {
         success: true,
-        message: 'Server restart initiated. The server will restart in 1 second and reload all settings.',
+        message:
+          'Server restart initiated. The server will restart in 1 second and reload all settings.',
       };
     } catch (error) {
       this.logger.error(`Failed to restart server: ${error.message}`);

@@ -9,7 +9,7 @@ import {
   Res,
   UploadedFile,
   UseGuards,
-  UseInterceptors
+  UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -26,14 +26,18 @@ import { JwtOrAccessTokenGuard } from '../auth/guards/jwt-or-access-token.guard'
 import { Attachment } from '../entities/attachment.entity';
 import { AttachmentsDisabledGuard } from './attachments-disabled.guard';
 import { AttachmentsService } from './attachments.service';
-import { DownloadFromUrlDto, GenerateBucketIconDto, UploadAttachmentDto } from './dto';
+import {
+  DownloadFromUrlDto,
+  GenerateBucketIconDto,
+  UploadAttachmentDto,
+} from './dto';
 
 @ApiTags('Attachments')
 @Controller('attachments')
 export class AttachmentsController {
   private readonly logger = new Logger(AttachmentsController.name);
 
-  constructor(private readonly attachmentsService: AttachmentsService) { }
+  constructor(private readonly attachmentsService: AttachmentsService) {}
 
   @Post('upload')
   @UseGuards(JwtOrAccessTokenGuard, AttachmentsDisabledGuard)
@@ -90,12 +94,16 @@ export class AttachmentsController {
       );
       return result;
     } catch (error) {
-      this.logger.error(`Failed to download from URL ${downloadDto.url}, details: ${JSON.stringify({
-        message: error.message,
-        code: error.code,
-        statusCode: error.statusCode,
-        response: error.response?.data || error.response,
-      })}`);
+      this.logger.error(
+        `Failed to download from URL ${downloadDto.url}, details: ${JSON.stringify(
+          {
+            message: error.message,
+            code: error.code,
+            statusCode: error.statusCode,
+            response: error.response?.data || error.response,
+          },
+        )}`,
+      );
       throw error;
     }
   }
@@ -130,13 +138,15 @@ export class AttachmentsController {
       return result;
     } catch (error) {
       this.logger.error(`Proxy media error for URL: ${url}`, error.stack);
-      this.logger.error(`Error details: ${JSON.stringify({
-        message: error.message,
-        code: error.code,
-        statusCode: error.statusCode,
-        response: error.response?.data || error.response,
-        headers: error.response?.headers,
-      })}`);
+      this.logger.error(
+        `Error details: ${JSON.stringify({
+          message: error.message,
+          code: error.code,
+          statusCode: error.statusCode,
+          response: error.response?.data || error.response,
+          headers: error.response?.headers,
+        })}`,
+      );
 
       if (error.message?.includes('timeout')) {
         return res.status(408).json({ error: 'Request timeout' });
@@ -148,7 +158,7 @@ export class AttachmentsController {
 
       return res.status(500).json({
         error: 'Failed to proxy media',
-        message: error.message
+        message: error.message,
       });
     }
   }
@@ -218,7 +228,6 @@ export class AttachmentsController {
         return res.status(404).json({ error: 'File not found' });
       }
 
-      const stats = fs.statSync(absolutePath);
       // this.logger.log(
       //   `Sending file ${attachment.filename} (${stats.size} bytes)`,
       // );
@@ -301,9 +310,10 @@ export class AttachmentsController {
   @Post('generate-bucket-icon')
   @UseGuards(JwtOrAccessTokenGuard)
   @ApiBearerAuth()
-  @ApiOperation({ 
+  @ApiOperation({
     summary: 'Generate bucket icon as PNG',
-    description: 'Generates a PNG icon for a bucket with optional initials and custom color'
+    description:
+      'Generates a PNG icon for a bucket with optional initials and custom color',
   })
   @ApiResponse({
     status: 200,
@@ -324,24 +334,24 @@ export class AttachmentsController {
   ) {
     try {
       const { bucketName, bucketColor, includeInitials } = generateDto;
-      
+
       const pngBuffer = await this.attachmentsService.generateBucketIcon(
         bucketName,
         bucketColor || '#007AFF',
         includeInitials ?? true,
       );
 
-      this.logger.log(`Generated bucket icon: ${bucketName}`, { 
-        color: bucketColor, 
+      this.logger.log(`Generated bucket icon: ${bucketName}`, {
+        color: bucketColor,
         initials: includeInitials,
-        size: pngBuffer.length 
+        size: pngBuffer.length,
       });
 
       // Set response headers
       res.setHeader('Content-Type', 'image/png');
       res.setHeader('Content-Length', pngBuffer.length);
       res.setHeader('Cache-Control', 'public, max-age=31536000'); // Cache for 1 year
-      
+
       // Send PNG data
       return res.send(pngBuffer);
     } catch (error) {

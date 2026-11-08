@@ -121,8 +121,10 @@ describe('DynamicOAuthRegistryService', () => {
 
     it('should skip update if configuration has not changed', async () => {
       // Mock the URL builder to return the expected callback URL
-      mockUrlBuilderService.buildOAuthCallbackUrl.mockReturnValue('http://localhost:3000/auth/github/callback');
-      
+      mockUrlBuilderService.buildOAuthCallbackUrl.mockReturnValue(
+        'http://localhost:3000/auth/github/callback',
+      );
+
       // Mock current configuration to be the same as new configuration
       const currentConfig = {
         clientId: 'test-client-id',
@@ -141,12 +143,18 @@ describe('DynamicOAuthRegistryService', () => {
       ]);
 
       // Mock getProviderConfig to return the exact same config
-      jest.spyOn(service as any, 'getProviderConfig').mockReturnValue(currentConfig);
+      jest
+        .spyOn(service as any, 'getProviderConfig')
+        .mockReturnValue(currentConfig);
 
       // Mock unregisterProvider and registerProvider to track calls
-      const unregisterSpy = jest.spyOn(service as any, 'unregisterProvider').mockResolvedValue(undefined);
-      const registerSpy = jest.spyOn(service as any, 'registerProvider').mockResolvedValue(undefined);
-      
+      const unregisterSpy = jest
+        .spyOn(service as any, 'unregisterProvider')
+        .mockResolvedValue(undefined);
+      const registerSpy = jest
+        .spyOn(service as any, 'registerProvider')
+        .mockResolvedValue(undefined);
+
       await service.updateProvider(mockProvider);
 
       expect(unregisterSpy).not.toHaveBeenCalled();

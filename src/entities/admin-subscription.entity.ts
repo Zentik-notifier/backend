@@ -26,7 +26,10 @@ export class AdminSubscription {
   userId: string;
 
   @Field(() => [String])
-  @ApiProperty({ type: [String], description: 'Array of EventType subscriptions' })
+  @ApiProperty({
+    type: [String],
+    description: 'Array of EventType subscriptions',
+  })
   @Column({
     type: 'text',
     array: true,

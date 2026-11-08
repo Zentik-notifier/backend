@@ -15,7 +15,7 @@ export interface CurrentUserData {
 }
 
 export const CurrentUser = createParamDecorator(
-  (data: string | undefined, ctx: ExecutionContext): CurrentUserData | any => {
+  (data: string | undefined, ctx: ExecutionContext): CurrentUserData => {
     // Check if we're in a GraphQL context
     const gqlContext = GqlExecutionContext.create(ctx);
     if (gqlContext.getType() === 'graphql') {

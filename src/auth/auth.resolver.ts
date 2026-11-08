@@ -28,7 +28,6 @@ import { EmailService } from './email.service';
 import { JwtOrAccessTokenGuard } from './guards/jwt-or-access-token.guard';
 import { SessionService } from './session.service';
 import { MobileAppleAuthDto } from './dto/mobile-auth.dto';
-import { DeviceInfoDto } from './dto/auth.dto';
 import { Locale } from '../common/types/i18n';
 import { AttachmentsService } from '../attachments/attachments.service';
 import { EventTrackingService } from '../events/event-tracking.service';
@@ -40,7 +39,10 @@ import { ServerSettingType } from '../entities/server-setting.entity';
 @Injectable()
 export class AuthResolver {
   private readonly logger = new Logger(AuthResolver.name);
-  private publicAppConfigCache: { data: PublicAppConfig; fetchedAt: number } | null = null;
+  private publicAppConfigCache: {
+    data: PublicAppConfig;
+    fetchedAt: number;
+  } | null = null;
   private static readonly PUBLIC_CACHE_TTL_MS = 30_000;
 
   constructor(
@@ -51,43 +53,49 @@ export class AuthResolver {
     private readonly emailService: EmailService,
     private readonly attachmentsService: AttachmentsService,
     private readonly serverSettingsService: ServerSettingsService,
-  ) { }
+  ) {}
 
   @Query(() => PublicAppConfig)
   async publicAppConfig(): Promise<PublicAppConfig> {
     if (
       this.publicAppConfigCache &&
-      Date.now() - this.publicAppConfigCache.fetchedAt < AuthResolver.PUBLIC_CACHE_TTL_MS
+      Date.now() - this.publicAppConfigCache.fetchedAt <
+        AuthResolver.PUBLIC_CACHE_TTL_MS
     ) {
       return this.publicAppConfigCache.data;
     }
     const providers =
       await this.oauthProvidersService.findEnabledProvidersPublic();
     const emailEnabled = await this.emailService.isEmailEnabled();
-    const systemTokenRequestsEnabled = await this.serverSettingsService.getBooleanValue(
-      ServerSettingType.EnableSystemTokenRequests,
-    );
+    const systemTokenRequestsEnabled =
+      await this.serverSettingsService.getBooleanValue(
+        ServerSettingType.EnableSystemTokenRequests,
+      );
     const socialLoginEnabled = await this.serverSettingsService.getBooleanValue(
       ServerSettingType.SocialLoginEnabled,
       true,
     );
-    const localRegistrationEnabled = await this.serverSettingsService.getBooleanValue(
-      ServerSettingType.LocalRegistrationEnabled,
-      false,
-    );
-    const socialRegistrationEnabled = await this.serverSettingsService.getBooleanValue(
-      ServerSettingType.SocialRegistrationEnabled,
-      false,
-    );
+    const localRegistrationEnabled =
+      await this.serverSettingsService.getBooleanValue(
+        ServerSettingType.LocalRegistrationEnabled,
+        false,
+      );
+    const socialRegistrationEnabled =
+      await this.serverSettingsService.getBooleanValue(
+        ServerSettingType.SocialRegistrationEnabled,
+        false,
+      );
     const uploadEnabled = await this.attachmentsService.isAttachmentsEnabled();
-    const iconUploaderEnabled = await this.serverSettingsService.getBooleanValue(
-      ServerSettingType.IconUploaderEnabled,
-      true,
-    );
-    const externalNotifySystemsEnabled = await this.serverSettingsService.getBooleanValue(
-      ServerSettingType.ExternalNotifySystemsEnabled,
-      true,
-    );
+    const iconUploaderEnabled =
+      await this.serverSettingsService.getBooleanValue(
+        ServerSettingType.IconUploaderEnabled,
+        true,
+      );
+    const externalNotifySystemsEnabled =
+      await this.serverSettingsService.getBooleanValue(
+        ServerSettingType.ExternalNotifySystemsEnabled,
+        true,
+      );
     const response: PublicAppConfig = {
       oauthProviders: providers,
       emailEnabled,
@@ -108,7 +116,7 @@ export class AuthResolver {
     @Args('input') input: MobileAppleAuthDto,
   ): Promise<LoginResponse> {
     // this.logger.debug(`appleLoginMobile invoked: identityTokenPresent=${!!input?.identityToken}`);
-    const payload = (input.payload ? JSON.parse(input.payload) : undefined);
+    const payload = input.payload ? JSON.parse(input.payload) : undefined;
     // Map deviceInfo into session context
     return this.authService.mobileAppleLogin(
       {
@@ -117,7 +125,9 @@ export class AuthResolver {
       },
       {
         deviceName: input.deviceName,
-        operatingSystem: input.platform ? `${input.platform}${input.osVersion ? ' ' + input.osVersion : ''}` : input.osVersion,
+        operatingSystem: input.platform
+          ? `${input.platform}${input.osVersion ? ' ' + input.osVersion : ''}`
+          : input.osVersion,
         browser: input.browser,
       },
     );
@@ -129,9 +139,15 @@ export class AuthResolver {
     @Args('input') input: MobileAppleAuthDto,
     @CurrentUser('id') userId: string,
   ): Promise<boolean> {
-    this.logger.debug(`appleConnectMobile invoked: user=${userId} identityTokenPresent=${!!input?.identityToken}`);
-    const payload = (input.payload ? JSON.parse(input.payload) : undefined);
-    return this.authService.connectMobileAppleIdentity(userId, { identityToken: input.identityToken, payload }, {});
+    this.logger.debug(
+      `appleConnectMobile invoked: user=${userId} identityTokenPresent=${!!input?.identityToken}`,
+    );
+    const payload = input.payload ? JSON.parse(input.payload) : undefined;
+    return this.authService.connectMobileAppleIdentity(
+      userId,
+      { identityToken: input.identityToken, payload },
+      {},
+    );
   }
 
   @Mutation(() => String)
@@ -199,12 +215,7 @@ export class AuthResolver {
   async refreshAccessToken(
     @Args('refreshToken') refreshToken: string,
   ): Promise<RefreshTokenResponse> {
-    try {
-      return await this.authService.refreshToken(refreshToken, {});
-    } catch (error) {
-      // this.logger.error(`Token refresh failed: ${error.message}`);
-      throw error;
-    }
+    return await this.authService.refreshToken(refreshToken, {});
   }
 
   @Mutation(() => PasswordResetResponseDto)

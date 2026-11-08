@@ -119,7 +119,9 @@ describe('PushNotificationOrchestratorService', () => {
       // Return bundle id when requested
       if (
         configType &&
-        (configType === (require('../entities/server-setting.entity').ServerSettingType?.ApnBundleId) ||
+        (configType ===
+          require('../entities/server-setting.entity').ServerSettingType
+            ?.ApnBundleId ||
           String(configType).includes('ApnBundleId'))
       ) {
         return { valueText: 'com.apocaliss92.zentik' };
@@ -205,7 +207,10 @@ describe('PushNotificationOrchestratorService', () => {
               new Map([
                 [UserSettingType.AutoAddDeleteAction, { valueBool: true }],
                 [UserSettingType.AutoAddMarkAsReadAction, { valueBool: true }],
-                [UserSettingType.AutoAddOpenNotificationAction, { valueBool: false }],
+                [
+                  UserSettingType.AutoAddOpenNotificationAction,
+                  { valueBool: false },
+                ],
                 [UserSettingType.DefaultSnoozes, null],
                 [UserSettingType.DefaultPostpones, null],
               ]),
@@ -256,9 +261,7 @@ describe('PushNotificationOrchestratorService', () => {
 
       const usersService = (service as any).usersService;
       (usersService.getMultipleUserSettings as jest.Mock).mockResolvedValue(
-        new Map([
-          [UserSettingType.UnencryptOnBigPayload, { valueBool: true }],
-        ]),
+        new Map([[UserSettingType.UnencryptOnBigPayload, { valueBool: true }]]),
       );
 
       // Ensure external payload building succeeds for iOS passthrough
@@ -302,8 +305,9 @@ describe('PushNotificationOrchestratorService', () => {
 
       // Metadata for tracking is now passed as a dedicated object
       const eventTracking = (service as any).eventTrackingService;
-      const trackNotificationCalls =
-        (eventTracking.trackNotification as jest.Mock).mock.calls;
+      const trackNotificationCalls = (
+        eventTracking.trackNotification as jest.Mock
+      ).mock.calls;
       expect(trackNotificationCalls.length).toBeGreaterThan(0);
       const metaArg = trackNotificationCalls[0][3];
       expect(metaArg).toEqual(
@@ -361,7 +365,8 @@ describe('PushNotificationOrchestratorService', () => {
       expect(body.retryWithoutEncEnabled).toBe(false);
 
       const eventTracking = (service as any).eventTrackingService;
-      const metaArg = (eventTracking.trackNotification as jest.Mock).mock.calls[0][3];
+      const metaArg = (eventTracking.trackNotification as jest.Mock).mock
+        .calls[0][3];
       expect(metaArg).toEqual(
         expect.objectContaining({ platform: iosDevice.platform }),
       );
@@ -376,7 +381,7 @@ describe('PushNotificationOrchestratorService', () => {
         autoAddOpenNotificationAction: false,
       };
 
-      mockIOSPushService.send.mockResolvedValue({ 
+      mockIOSPushService.send.mockResolvedValue({
         success: true,
         privatizedPayload: {
           aps: { alert: { title: 'Test...' } },
@@ -408,7 +413,7 @@ describe('PushNotificationOrchestratorService', () => {
         unencryptOnBigPayload: true,
       };
 
-      mockIOSPushService.send.mockResolvedValue({ 
+      mockIOSPushService.send.mockResolvedValue({
         success: true,
         privatizedPayload: {
           aps: { alert: { title: 'Test...' } },
@@ -530,7 +535,7 @@ describe('PushNotificationOrchestratorService', () => {
 
   describe('sendPushToSingleDeviceStateless', () => {
     it('should send iOS push notification successfully', async () => {
-      mockIOSPushService.send.mockResolvedValue({ 
+      mockIOSPushService.send.mockResolvedValue({
         success: true,
         privatizedPayload: {
           aps: { alert: { title: 'Test...' } },
@@ -786,7 +791,9 @@ describe('PushNotificationOrchestratorService', () => {
       mockFirebasePushService.send.mockResolvedValue({
         success: false,
         successCount: 0,
-        results: [{ success: false, error: 'registration-token-not-registered' }],
+        results: [
+          { success: false, error: 'registration-token-not-registered' },
+        ],
       });
 
       await service.sendPushToSingleDeviceStateless(
@@ -864,9 +871,9 @@ describe('PushNotificationOrchestratorService', () => {
       // Configure ServerSettingsService mock for this test
       // First call will be for IOSPush mode, second for server, third for token
       mockServerSettingsService.getStringValue
-        .mockResolvedValueOnce('Passthrough')  // IOSPush mode
-        .mockResolvedValueOnce('https://passthrough-server.com')  // Server URL
-        .mockResolvedValueOnce('passthrough-token-123');  // Token
+        .mockResolvedValueOnce('Passthrough') // IOSPush mode
+        .mockResolvedValueOnce('https://passthrough-server.com') // Server URL
+        .mockResolvedValueOnce('passthrough-token-123'); // Token
 
       // Mock getMultipleUserSettings for this test
       const mockUsersService = (service as any).usersService;
@@ -925,9 +932,9 @@ describe('PushNotificationOrchestratorService', () => {
     it('should handle passthrough server HTTP error', async () => {
       // Configure ServerSettingsService mock for this test
       mockServerSettingsService.getStringValue
-        .mockResolvedValueOnce('Passthrough')  // IOSPush mode
-        .mockResolvedValueOnce('https://passthrough-server.com')  // Server URL
-        .mockResolvedValueOnce('passthrough-token-123');  // Token
+        .mockResolvedValueOnce('Passthrough') // IOSPush mode
+        .mockResolvedValueOnce('https://passthrough-server.com') // Server URL
+        .mockResolvedValueOnce('passthrough-token-123'); // Token
 
       // Mock getMultipleUserSettings for this test
       const mockUsersService = (service as any).usersService;
@@ -976,9 +983,9 @@ describe('PushNotificationOrchestratorService', () => {
     it('should handle passthrough server network error', async () => {
       // Configure ServerSettingsService mock for this test
       mockServerSettingsService.getStringValue
-        .mockResolvedValueOnce('Passthrough')  // IOSPush mode
-        .mockResolvedValueOnce('https://passthrough-server.com')  // Server URL
-        .mockResolvedValueOnce('passthrough-token-123');  // Token
+        .mockResolvedValueOnce('Passthrough') // IOSPush mode
+        .mockResolvedValueOnce('https://passthrough-server.com') // Server URL
+        .mockResolvedValueOnce('passthrough-token-123'); // Token
 
       // Mock getMultipleUserSettings for this test
       const mockUsersService = (service as any).usersService;

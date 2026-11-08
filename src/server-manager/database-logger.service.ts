@@ -1,4 +1,12 @@
-import { Injectable, LoggerService, Scope, Inject, forwardRef, Logger, ConsoleLogger, LogLevel as NestLogLevel } from '@nestjs/common';
+import {
+  Injectable,
+  LoggerService,
+  Scope,
+  Inject,
+  forwardRef,
+  ConsoleLogger,
+  LogLevel as NestLogLevel,
+} from '@nestjs/common';
 import { LogStorageService } from './log-storage.service';
 import { LogLevel } from '../entities/log-level.enum';
 import { ServerSettingsService } from './server-settings.service';
@@ -27,12 +35,14 @@ export class DatabaseLoggerService implements LoggerService {
     try {
       const logLevel = await this.serverSettingsService.getStringValue(
         ServerSettingType.LogLevel,
-        'info'
+        'info',
       );
       this.currentLogLevel = logLevel || 'verbose';
 
       // Map our log level to NestJS log levels
-      const logLevels: NestLogLevel[] = this.getEnabledLogLevels(this.currentLogLevel);
+      const logLevels: NestLogLevel[] = this.getEnabledLogLevels(
+        this.currentLogLevel,
+      );
       this.nestLogger.setLogLevels(logLevels);
     } catch (error) {
       // Fallback to default if settings not available yet
@@ -44,7 +54,13 @@ export class DatabaseLoggerService implements LoggerService {
    * Get enabled log levels based on the configured level
    */
   private getEnabledLogLevels(level: string): NestLogLevel[] {
-    const allLevels: NestLogLevel[] = ['error', 'warn', 'log', 'debug', 'verbose'];
+    const allLevels: NestLogLevel[] = [
+      'error',
+      'warn',
+      'log',
+      'debug',
+      'verbose',
+    ];
 
     switch (level) {
       case 'error':
@@ -130,15 +146,13 @@ export class DatabaseLoggerService implements LoggerService {
     }
 
     // Convert trace to string if it's an object/Error
-    const traceStr = trace 
-      ? (typeof trace === 'string' 
-          ? trace 
-          : (trace instanceof Error 
-              ? trace.stack || trace.message
-              : JSON.stringify(trace)))
+    const traceStr = trace
+      ? typeof trace === 'string'
+        ? trace
+        : trace instanceof Error
+          ? trace.stack || trace.message
+          : JSON.stringify(trace)
       : undefined;
-
-    const timestamp = new Date();
 
     // Save asynchronously without blocking the logging operation
     setImmediate(() => {

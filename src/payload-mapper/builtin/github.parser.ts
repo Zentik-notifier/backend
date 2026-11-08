@@ -190,7 +190,7 @@ export class GitHubParser implements IBuiltinParser {
         const filterText = filterSetting?.valueText?.trim();
         if (filterText) {
           const eventType = this.detectEventType(payload);
-          
+
           // Parse filter list (can be comma-separated or JSON array)
           const allowed: string[] = (() => {
             try {
@@ -207,27 +207,32 @@ export class GitHubParser implements IBuiltinParser {
           // Handle special filters if present in the list
           const hasAllSuccess = allowed.includes('all_success');
           const hasAllFailure = allowed.includes('all_failure');
-          
+
           if (hasAllSuccess || hasAllFailure) {
             const isSuccess = this.isSuccessEvent(payload);
             const isFailure = this.isFailureEvent(payload);
-            
+
             // Se uno dei filtri speciali matcha, accetta l'evento
             if ((hasAllSuccess && isSuccess) || (hasAllFailure && isFailure)) {
               return true;
             }
-            
+
             // Se ci sono solo filtri speciali e nessuno matcha, rifiuta
-            const hasOtherFilters = allowed.some(f => f !== 'all_success' && f !== 'all_failure');
+            const hasOtherFilters = allowed.some(
+              (f) => f !== 'all_success' && f !== 'all_failure',
+            );
             if (!hasOtherFilters) {
               return false;
             }
-            
+
             // Altrimenti continua con la logica normale per altri filtri
           }
-          
+
           // Se la lista non include l'evento corrente, invalida il payload (verrà ignorato a monte)
-          if (allowed.length > 0 && !allowed.includes(eventType.toLowerCase())) {
+          if (
+            allowed.length > 0 &&
+            !allowed.includes(eventType.toLowerCase())
+          ) {
             return false;
           }
         }
@@ -243,12 +248,12 @@ export class GitHubParser implements IBuiltinParser {
   private syncValidate(payload: any, options?: ParserOptions): boolean {
     // Headers are available if needed for future webhook signature verification
     // For now, GitHub doesn't require signature verification in this parser
-    
+
     // Validate ping event (webhook setup/test)
     if (payload?.hook && payload?.sender?.login) {
       return true;
     }
-    
+
     // Validate regular GitHub events
     return !!(
       payload &&
@@ -258,11 +263,17 @@ export class GitHubParser implements IBuiltinParser {
     );
   }
 
-  async parse(payload: GitHubWebhookPayload, options?: ParserOptions): Promise<CreateMessageDto> {
-    return new Promise(resolve => resolve(this.syncParse(payload, options)));
+  async parse(
+    payload: GitHubWebhookPayload,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
+    return new Promise((resolve) => resolve(this.syncParse(payload, options)));
   }
 
-  private syncParse(payload: GitHubWebhookPayload, options?: ParserOptions): CreateMessageDto {
+  private syncParse(
+    payload: GitHubWebhookPayload,
+    options?: ParserOptions,
+  ): CreateMessageDto {
     try {
       return this.createMessage(payload);
     } catch (error) {
@@ -272,8 +283,8 @@ export class GitHubParser implements IBuiltinParser {
   }
 
   private createMessage(payload: GitHubWebhookPayload): CreateMessageDto {
-    const { repository, sender, action, organization } = payload;
-    
+    const { repository, organization } = payload;
+
     // Determine event type from payload structure
     const eventType = this.detectEventType(payload);
     const { title, subtitle, body } = this.formatMessage(eventType, payload);
@@ -318,49 +329,90 @@ export class GitHubParser implements IBuiltinParser {
 
   private isSuccessEvent(payload: GitHubWebhookPayload): boolean {
     const eventType = this.detectEventType(payload);
-    
+
     // Workflow/Check events - check conclusion
-    if (eventType === 'workflow_job' && payload.workflow_job?.conclusion === 'success') return true;
-    if (eventType === 'workflow_run' && payload.workflow_run?.conclusion === 'success') return true;
-    if (eventType === 'check_suite' && payload.check_suite?.conclusion === 'success') return true;
-    if (eventType === 'check_run' && payload.check_run?.conclusion === 'success') return true;
-    
+    if (
+      eventType === 'workflow_job' &&
+      payload.workflow_job?.conclusion === 'success'
+    )
+      return true;
+    if (
+      eventType === 'workflow_run' &&
+      payload.workflow_run?.conclusion === 'success'
+    )
+      return true;
+    if (
+      eventType === 'check_suite' &&
+      payload.check_suite?.conclusion === 'success'
+    )
+      return true;
+    if (
+      eventType === 'check_run' &&
+      payload.check_run?.conclusion === 'success'
+    )
+      return true;
+
     // Pull Request events - merged or opened
     if (eventType === 'pull_request') {
       const action = payload.action;
-      if (action === 'opened' || (action === 'closed' && payload.pull_request?.merged)) return true;
+      if (
+        action === 'opened' ||
+        (action === 'closed' && payload.pull_request?.merged)
+      )
+        return true;
     }
-    
+
     // Issue events - opened
     if (eventType === 'issue' && payload.action === 'opened') return true;
-    
+
     // Release events - published
     if (eventType === 'release' && payload.action === 'published') return true;
-    
+
     // Push events - always considered success (code was successfully pushed)
     if (eventType === 'push') return true;
-    
+
     // Star/Fork events - always considered success (positive actions)
     if (eventType === 'star' || eventType === 'fork') return true;
-    
+
     return false;
   }
 
   private isFailureEvent(payload: GitHubWebhookPayload): boolean {
     const eventType = this.detectEventType(payload);
-    
+
     // Workflow/Check events - check conclusion
-    if (eventType === 'workflow_job' && payload.workflow_job?.conclusion === 'failure') return true;
-    if (eventType === 'workflow_run' && payload.workflow_run?.conclusion === 'failure') return true;
-    if (eventType === 'check_suite' && payload.check_suite?.conclusion === 'failure') return true;
-    if (eventType === 'check_run' && payload.check_run?.conclusion === 'failure') return true;
-    
+    if (
+      eventType === 'workflow_job' &&
+      payload.workflow_job?.conclusion === 'failure'
+    )
+      return true;
+    if (
+      eventType === 'workflow_run' &&
+      payload.workflow_run?.conclusion === 'failure'
+    )
+      return true;
+    if (
+      eventType === 'check_suite' &&
+      payload.check_suite?.conclusion === 'failure'
+    )
+      return true;
+    if (
+      eventType === 'check_run' &&
+      payload.check_run?.conclusion === 'failure'
+    )
+      return true;
+
     // Pull Request events - closed without merge
-    if (eventType === 'pull_request' && payload.action === 'closed' && !payload.pull_request?.merged) return true;
-    
+    if (
+      eventType === 'pull_request' &&
+      payload.action === 'closed' &&
+      !payload.pull_request?.merged
+    )
+      return true;
+
     // Issue events - closed
     if (eventType === 'issue' && payload.action === 'closed') return true;
-    
+
     return false;
   }
 
@@ -428,18 +480,18 @@ export class GitHubParser implements IBuiltinParser {
     const hookType = hook?.type || 'Unknown';
     const events = hook?.events || [];
     const context = organization ? organization.login : 'webhook';
-    
+
     let body = `🎉 Webhook configured successfully!\n\n`;
     body += `Type: ${hookType}\n`;
     body += `Configured by: ${sender.login}\n`;
-    
+
     if (events.length > 0) {
       body += `Monitoring events:\n`;
-      events.forEach(event => {
+      events.forEach((event) => {
         body += `• ${event}\n`;
       });
     }
-    
+
     if (zen) {
       body += `\n💭 "${zen}"`;
     }
@@ -554,7 +606,7 @@ export class GitHubParser implements IBuiltinParser {
     const issueState = issue.state;
 
     let emoji = '📋';
-    let actionText = action || 'updated';
+    const actionText = action || 'updated';
 
     if (action === 'opened') emoji = '🆕';
     else if (action === 'closed') emoji = '✅';
@@ -788,7 +840,7 @@ export class GitHubParser implements IBuiltinParser {
     const title = discussion.title;
 
     let emoji = '💬';
-    let actionText = action || 'updated';
+    const actionText = action || 'updated';
 
     if (action === 'created') emoji = '🆕';
     else if (action === 'answered') emoji = '✅';
@@ -808,29 +860,47 @@ export class GitHubParser implements IBuiltinParser {
     payload: GitHubWebhookPayload,
   ): NotificationDeliveryType {
     // Critical: workflow/check failures
-    if (eventType === 'workflow_job' && payload.workflow_job?.conclusion === 'failure') {
+    if (
+      eventType === 'workflow_job' &&
+      payload.workflow_job?.conclusion === 'failure'
+    ) {
       return NotificationDeliveryType.CRITICAL;
     }
-    if (eventType === 'workflow_run' && payload.workflow_run?.conclusion === 'failure') {
+    if (
+      eventType === 'workflow_run' &&
+      payload.workflow_run?.conclusion === 'failure'
+    ) {
       return NotificationDeliveryType.CRITICAL;
     }
-    if (eventType === 'check_suite' && payload.check_suite?.conclusion === 'failure') {
+    if (
+      eventType === 'check_suite' &&
+      payload.check_suite?.conclusion === 'failure'
+    ) {
       return NotificationDeliveryType.CRITICAL;
     }
-    if (eventType === 'check_run' && payload.check_run?.conclusion === 'failure') {
+    if (
+      eventType === 'check_run' &&
+      payload.check_run?.conclusion === 'failure'
+    ) {
       return NotificationDeliveryType.CRITICAL;
     }
 
     // Silent: workflow/job queued or in_progress (non-blocking notifications)
-    if (eventType === 'workflow_job' && ['queued', 'in_progress'].includes(payload.workflow_job?.status || '')) {
+    if (
+      eventType === 'workflow_job' &&
+      ['queued', 'in_progress'].includes(payload.workflow_job?.status || '')
+    ) {
       return NotificationDeliveryType.SILENT;
     }
 
     // Important: PRs, issues opened/closed, releases
     if (
       (eventType === 'pull_request' &&
-        ['opened', 'closed', 'ready_for_review'].includes(payload.action || '')) ||
-      (eventType === 'issue' && ['opened', 'closed'].includes(payload.action || '')) ||
+        ['opened', 'closed', 'ready_for_review'].includes(
+          payload.action || '',
+        )) ||
+      (eventType === 'issue' &&
+        ['opened', 'closed'].includes(payload.action || '')) ||
       eventType === 'release'
     ) {
       return NotificationDeliveryType.CRITICAL;
@@ -870,8 +940,7 @@ export class GitHubParser implements IBuiltinParser {
         number: 42,
         title: 'Add GitHub webhook parser',
         state: 'open',
-        html_url:
-          'https://github.com/Zentik-notifier/zentik-notifier/pull/42',
+        html_url: 'https://github.com/Zentik-notifier/zentik-notifier/pull/42',
         user: {
           login: 'developer',
         },

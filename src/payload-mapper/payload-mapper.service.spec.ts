@@ -1,7 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { PayloadMapper, PayloadMapperBuiltInType } from '../entities/payload-mapper.entity';
+import {
+  PayloadMapper,
+  PayloadMapperBuiltInType,
+} from '../entities/payload-mapper.entity';
 import { NotificationDeliveryType } from '../notifications/notifications.types';
 import { AuthentikParser } from './builtin/authentik.parser';
 import { ServarrParser } from './builtin/servarr.parser';
@@ -120,7 +123,9 @@ describe('PayloadMapperService', () => {
       });
 
       expect(builtinParserService.getAllParsers).toHaveBeenCalled();
-      expect(builtinParserService.getRequiredUserSettings).toHaveBeenCalledWith(PayloadMapperBuiltInType.ZENTIK_EXPO);
+      expect(builtinParserService.getRequiredUserSettings).toHaveBeenCalledWith(
+        PayloadMapperBuiltInType.ZENTIK_EXPO,
+      );
 
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual(mockPayloadMapper);
@@ -142,9 +147,7 @@ describe('PayloadMapperService', () => {
       const result = await service.findOne('mapper-1', 'user-1');
 
       expect(payloadMapperRepository.findOne).toHaveBeenCalledWith({
-        where: [
-          { name: 'mapper-1', userId: 'user-1' },
-        ],
+        where: [{ name: 'mapper-1', userId: 'user-1' }],
         relations: ['user'],
       });
       expect(result).toEqual(mockPayloadMapper);
@@ -184,9 +187,7 @@ describe('PayloadMapperService', () => {
       const result = await service.update('mapper-1', 'user-1', updateDto);
 
       expect(payloadMapperRepository.findOne).toHaveBeenCalledWith({
-        where: [
-          { name: 'mapper-1', userId: 'user-1' },
-        ],
+        where: [{ name: 'mapper-1', userId: 'user-1' }],
         relations: ['user'],
       });
       expect(payloadMapperRepository.save).toHaveBeenCalled();
@@ -203,9 +204,7 @@ describe('PayloadMapperService', () => {
       const result = await service.remove('mapper-1', 'user-1');
 
       expect(payloadMapperRepository.findOne).toHaveBeenCalledWith({
-        where: [
-          { name: 'mapper-1', userId: 'user-1' },
-        ],
+        where: [{ name: 'mapper-1', userId: 'user-1' }],
         relations: ['user'],
       });
       expect(payloadMapperRepository.remove).toHaveBeenCalledWith(
@@ -237,7 +236,7 @@ describe('PayloadMapperService', () => {
         {
           userId: 'user-1',
           headers: undefined,
-        }
+        },
       );
 
       expect(result).toEqual({
@@ -258,10 +257,12 @@ describe('PayloadMapperService', () => {
 
       // Mock the eval function to return a mock function that returns the expected result
       const originalEval = global.eval;
-      global.eval = jest.fn().mockReturnValue((payload: any, headers?: any) => ({
-        title: 'Test',
-        deliveryType: 'NORMAL',
-      }));
+      global.eval = jest
+        .fn()
+        .mockReturnValue((payload: any, headers?: any) => ({
+          title: 'Test',
+          deliveryType: 'NORMAL',
+        }));
 
       const result = await service.transformPayload(
         'mapper-1',
@@ -271,9 +272,7 @@ describe('PayloadMapperService', () => {
       );
 
       expect(payloadMapperRepository.findOne).toHaveBeenCalledWith({
-        where: [
-          { name: 'mapper-1', userId: 'user-1' },
-        ],
+        where: [{ name: 'mapper-1', userId: 'user-1' }],
         relations: ['user'],
       });
 
@@ -303,10 +302,12 @@ describe('PayloadMapperService', () => {
 
       // Mock the eval function to return a mock function that returns the expected result
       const originalEval = global.eval;
-      global.eval = jest.fn().mockReturnValue((payload: any, headers?: any) => ({
-        title: 'Test',
-        deliveryType: 'NORMAL',
-      }));
+      global.eval = jest
+        .fn()
+        .mockReturnValue((payload: any, headers?: any) => ({
+          title: 'Test',
+          deliveryType: 'NORMAL',
+        }));
 
       const result = await service.transformPayload(
         'Test Mapper',
@@ -316,9 +317,7 @@ describe('PayloadMapperService', () => {
       );
 
       expect(payloadMapperRepository.findOne).toHaveBeenCalledWith({
-        where: [
-          { name: 'Test Mapper', userId: 'user-1' },
-        ],
+        where: [{ name: 'Test Mapper', userId: 'user-1' }],
         relations: ['user'],
       });
 

@@ -6,9 +6,7 @@ import { NotificationPostponeService } from './notification-postpone.service';
 export class NotificationPostponeScheduler {
   private readonly logger = new Logger(NotificationPostponeScheduler.name);
 
-  constructor(
-    private readonly postponeService: NotificationPostponeService,
-  ) {
+  constructor(private readonly postponeService: NotificationPostponeService) {
     this.logger.log('Notification postpone scheduler initialized');
   }
 
@@ -21,7 +19,7 @@ export class NotificationPostponeScheduler {
 
     try {
       const result = await this.postponeService.processReadyPostpones();
-      
+
       if (result.processed > 0) {
         this.logger.log(
           `Postpone processing completed: ${result.processed} processed, ${result.succeeded} succeeded, ${result.failed} failed`,

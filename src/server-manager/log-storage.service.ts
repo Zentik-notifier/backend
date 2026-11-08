@@ -263,9 +263,11 @@ export class LogStorageService implements OnModuleInit {
       const logFiles = files
         .filter((file) => {
           // Only include YYYY-MM-DD.json files, exclude audit and hidden files
-          return file.endsWith('.json') &&
+          return (
+            file.endsWith('.json') &&
             !file.startsWith('.') &&
-            /^\d{4}-\d{2}-\d{2}\.json$/.test(file);
+            /^\d{4}-\d{2}-\d{2}\.json$/.test(file)
+          );
         })
         .sort()
         .reverse(); // Newest first
@@ -298,13 +300,13 @@ export class LogStorageService implements OnModuleInit {
                 metadata: logEntry.message?.metadata || logEntry.metadata,
                 timestamp: new Date(
                   logEntry.message?.timestamp ||
-                  logEntry.timestamp ||
-                  new Date(),
+                    logEntry.timestamp ||
+                    new Date(),
                 ),
                 createdAt: new Date(
                   logEntry.message?.createdAt ||
-                  logEntry.createdAt ||
-                  new Date(),
+                    logEntry.createdAt ||
+                    new Date(),
                 ),
               };
 
@@ -463,9 +465,11 @@ export class LogStorageService implements OnModuleInit {
       const files = await fs.promises.readdir(this.logsDirectory);
       const logFiles = files.filter((file) => {
         // Only include YYYY-MM-DD.json files, exclude audit and hidden files
-        return file.endsWith('.json') &&
+        return (
+          file.endsWith('.json') &&
           !file.startsWith('.') &&
-          /^\d{4}-\d{2}-\d{2}\.json$/.test(file);
+          /^\d{4}-\d{2}-\d{2}\.json$/.test(file)
+        );
       });
 
       const cutoffDate = new Date();

@@ -45,9 +45,8 @@ describe('UserTemplatesResolver', () => {
       .compile();
 
     resolver = module.get<UserTemplatesResolver>(UserTemplatesResolver);
-    userTemplatesService = module.get<UserTemplatesService>(
-      UserTemplatesService,
-    );
+    userTemplatesService =
+      module.get<UserTemplatesService>(UserTemplatesService);
 
     jest.clearAllMocks();
   });

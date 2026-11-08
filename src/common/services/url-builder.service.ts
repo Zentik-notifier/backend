@@ -5,7 +5,7 @@ export const API_PREFIX = '/api/v1';
 
 @Injectable()
 export class UrlBuilderService {
-  constructor(private readonly configService: ConfigService) { }
+  constructor(private readonly configService: ConfigService) {}
 
   /**
    * Builds a complete URL for a given endpoint path

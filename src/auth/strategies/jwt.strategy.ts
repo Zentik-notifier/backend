@@ -41,9 +41,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       secretOrKeyProvider: async (request, rawJwtToken, done) => {
         try {
           // Get JWT secret from ServerSettings, fallback to env variable
-          const jwtSecret = (await serverSettingsService.getSettingByType(ServerSettingType.JwtSecret))?.valueText 
-            || process.env.JWT_SECRET 
-            || 'fallback-secret';
+          const jwtSecret =
+            (
+              await serverSettingsService.getSettingByType(
+                ServerSettingType.JwtSecret,
+              )
+            )?.valueText ||
+            process.env.JWT_SECRET ||
+            'fallback-secret';
           done(null, jwtSecret);
         } catch (error) {
           done(error, undefined);

@@ -50,7 +50,7 @@ export function messageToNtfyPayload(
   if (bucketRef?.iconUrl) payload.icon = bucketRef.iconUrl;
 
   const firstImageUrl = message.attachments?.find(
-    (a) => a.mediaType === 'IMAGE' && a.url,
+    (a) => (a.mediaType as string) === 'IMAGE' && a.url,
   )?.url;
   if (firstImageUrl) payload.attach = firstImageUrl;
   if (message.tags?.length) payload.tags = message.tags;

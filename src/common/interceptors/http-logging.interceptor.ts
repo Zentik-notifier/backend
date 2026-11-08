@@ -39,23 +39,17 @@ export class HttpLoggingInterceptor implements NestInterceptor {
 
           // Log successful requests
           const message = `${method} ${url} ${statusCode} - ${duration}ms`;
-          
+
           // Save to database asynchronously
           this.logStorageService
-            .saveLog(
-              LogLevel.HTTP,
-              message,
-              'HTTP',
-              undefined,
-              {
-                method,
-                url,
-                statusCode,
-                duration,
-                ip,
-                userAgent,
-              },
-            )
+            .saveLog(LogLevel.HTTP, message, 'HTTP', undefined, {
+              method,
+              url,
+              statusCode,
+              duration,
+              ip,
+              userAgent,
+            })
             .catch((error) => {
               this.logger.error('Failed to save HTTP log', error);
             });
@@ -66,24 +60,18 @@ export class HttpLoggingInterceptor implements NestInterceptor {
 
           // Log failed requests
           const message = `${method} ${url} ${statusCode} - ${duration}ms - ${error.message}`;
-          
+
           // Save to database asynchronously
           this.logStorageService
-            .saveLog(
-              LogLevel.ERROR,
-              message,
-              'HTTP',
-              error.stack,
-              {
-                method,
-                url,
-                statusCode,
-                duration,
-                ip,
-                userAgent,
-                errorMessage: error.message,
-              },
-            )
+            .saveLog(LogLevel.ERROR, message, 'HTTP', error.stack, {
+              method,
+              url,
+              statusCode,
+              duration,
+              ip,
+              userAgent,
+              errorMessage: error.message,
+            })
             .catch((err) => {
               this.logger.error('Failed to save HTTP error log', err);
             });

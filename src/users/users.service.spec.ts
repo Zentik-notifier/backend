@@ -673,7 +673,9 @@ describe('UsersService', () => {
         },
       ];
 
-      mockUserSettingsRepository.find.mockResolvedValue(mockSettings as UserSetting[]);
+      mockUserSettingsRepository.find.mockResolvedValue(
+        mockSettings as UserSetting[],
+      );
 
       const result = await service.getMultipleUserSettings(
         userId,
@@ -683,7 +685,9 @@ describe('UsersService', () => {
 
       expect(result.size).toBe(3);
       expect(result.get('AutoAddDeleteAction' as any)?.valueBool).toBe(true);
-      expect(result.get('AutoAddMarkAsReadAction' as any)?.valueBool).toBe(false);
+      expect(result.get('AutoAddMarkAsReadAction' as any)?.valueBool).toBe(
+        false,
+      );
       expect(result.get('AutoAddOpenNotificationAction' as any)).toBeNull();
       expect(mockUserSettingsRepository.find).toHaveBeenCalledTimes(1);
       // Verify the query structure (TypeORM operators are complex objects)
@@ -716,7 +720,9 @@ describe('UsersService', () => {
         },
       ];
 
-      mockUserSettingsRepository.find.mockResolvedValue(mockSettings as UserSetting[]);
+      mockUserSettingsRepository.find.mockResolvedValue(
+        mockSettings as UserSetting[],
+      );
 
       const result = await service.getMultipleUserSettings(
         userId,
@@ -743,7 +749,9 @@ describe('UsersService', () => {
         },
       ];
 
-      mockUserSettingsRepository.find.mockResolvedValue(mockSettings as UserSetting[]);
+      mockUserSettingsRepository.find.mockResolvedValue(
+        mockSettings as UserSetting[],
+      );
 
       const result = await service.getMultipleUserSettings(
         userId,
@@ -772,7 +780,9 @@ describe('UsersService', () => {
         },
       ];
 
-      mockUserSettingsRepository.find.mockResolvedValue(mockSettings as UserSetting[]);
+      mockUserSettingsRepository.find.mockResolvedValue(
+        mockSettings as UserSetting[],
+      );
 
       const result = await service.getMultipleUserSettings(
         userId,

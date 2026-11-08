@@ -1,8 +1,15 @@
 import { UseGuards } from '@nestjs/common';
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { ServerSetting, ServerSettingType } from '../entities/server-setting.entity';
-import { BackupInfoDto, UpdateServerSettingDto, BatchUpdateSettingInput } from './dto';
+import {
+  ServerSetting,
+  ServerSettingType,
+} from '../entities/server-setting.entity';
+import {
+  BackupInfoDto,
+  UpdateServerSettingDto,
+  BatchUpdateSettingInput,
+} from './dto';
 import { BackupResult, ServerManagerService } from './server-manager.service';
 import { ServerSettingsService } from './server-settings.service';
 import { LogStorageService } from './log-storage.service';
@@ -16,7 +23,7 @@ export class ServerManagerResolver {
     private readonly serverManagerService: ServerManagerService,
     private readonly serverSettingsService: ServerSettingsService,
     private readonly logStorageService: LogStorageService,
-  ) { }
+  ) {}
 
   @Query(() => [BackupInfoDto], {
     name: 'listBackups',

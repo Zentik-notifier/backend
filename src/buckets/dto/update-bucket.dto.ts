@@ -78,7 +78,8 @@ export class UpdateBucketDto {
   @Field(() => String, { nullable: true })
   @ApiProperty({
     required: false,
-    description: 'External notify system ID to link (e.g. NTFY server). Requires permission on the system.',
+    description:
+      'External notify system ID to link (e.g. NTFY server). Requires permission on the system.',
   })
   @IsOptional()
   @IsString()
@@ -87,7 +88,8 @@ export class UpdateBucketDto {
   @Field(() => String, { nullable: true })
   @ApiProperty({
     required: false,
-    description: 'Topic/channel on the linked external system (e.g. NTFY topic). Used with externalNotifySystemId.',
+    description:
+      'Topic/channel on the linked external system (e.g. NTFY topic). Used with externalNotifySystemId.',
   })
   @IsOptional()
   @IsString()
@@ -96,7 +98,8 @@ export class UpdateBucketDto {
   @Field(() => String, { nullable: true })
   @ApiProperty({
     required: false,
-    description: 'Gotify application token for this bucket (systemId+channel). Used when linking to Gotify.',
+    description:
+      'Gotify application token for this bucket (systemId+channel). Used when linking to Gotify.',
   })
   @IsOptional()
   @IsString()

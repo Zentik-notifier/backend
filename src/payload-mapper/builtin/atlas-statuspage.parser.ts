@@ -99,7 +99,9 @@ export interface StatuspageComponentWebhook {
   component: StatuspageComponent;
 }
 
-export type StatuspageWebhookPayload = StatuspageIncidentWebhook | StatuspageComponentWebhook;
+export type StatuspageWebhookPayload =
+  | StatuspageIncidentWebhook
+  | StatuspageComponentWebhook;
 
 @Injectable()
 export class AtlasStatuspageParser implements IBuiltinParser {
@@ -116,7 +118,9 @@ export class AtlasStatuspageParser implements IBuiltinParser {
   }
 
   async validate(payload: any, options?: ParserOptions): Promise<boolean> {
-    return new Promise(resolve => resolve(this.syncValidate(payload, options)));
+    return new Promise((resolve) =>
+      resolve(this.syncValidate(payload, options)),
+    );
   }
 
   private syncValidate(payload: any, options?: ParserOptions): boolean {
@@ -129,11 +133,17 @@ export class AtlasStatuspageParser implements IBuiltinParser {
     );
   }
 
-  async parse(payload: StatuspageWebhookPayload, options?: ParserOptions): Promise<CreateMessageDto> {
-    return new Promise(resolve => resolve(this.syncParse(payload, options)));
+  async parse(
+    payload: StatuspageWebhookPayload,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
+    return new Promise((resolve) => resolve(this.syncParse(payload, options)));
   }
 
-  private syncParse(payload: StatuspageWebhookPayload, options?: ParserOptions): CreateMessageDto {
+  private syncParse(
+    payload: StatuspageWebhookPayload,
+    options?: ParserOptions,
+  ): CreateMessageDto {
     try {
       return this.createMessage(payload);
     } catch (error) {
@@ -147,17 +157,19 @@ export class AtlasStatuspageParser implements IBuiltinParser {
     const hasComponentUpdate = 'component_update' in payload;
 
     if (hasIncident) {
-      return this.createIncidentMessage(payload as StatuspageIncidentWebhook);
+      return this.createIncidentMessage(payload);
     } else if (hasComponentUpdate) {
-      return this.createComponentUpdateMessage(payload as StatuspageComponentWebhook);
+      return this.createComponentUpdateMessage(payload);
     }
 
     return this.createErrorMessage(payload);
   }
 
-  private createIncidentMessage(payload: StatuspageIncidentWebhook): CreateMessageDto {
-    const { incident, page } = payload;
-    
+  private createIncidentMessage(
+    payload: StatuspageIncidentWebhook,
+  ): CreateMessageDto {
+    const { incident } = payload;
+
     const title = `🚨 Incident: ${incident.name}`;
     const lines: string[] = [];
 
@@ -170,9 +182,11 @@ export class AtlasStatuspageParser implements IBuiltinParser {
     if (incident.components && incident.components.length > 0) {
       lines.push('');
       lines.push('Affected Components:');
-      incident.components.forEach(component => {
+      incident.components.forEach((component) => {
         const statusIcon = this.getComponentStatusIcon(component.status);
-        lines.push(`• ${statusIcon} ${component.name} - ${this.formatComponentStatus(component.status)}`);
+        lines.push(
+          `• ${statusIcon} ${component.name} - ${this.formatComponentStatus(component.status)}`,
+        );
         if (component.description) {
           lines.push(`  Description: ${component.description}`);
         }
@@ -186,25 +200,38 @@ export class AtlasStatuspageParser implements IBuiltinParser {
       if (latestUpdate.body) {
         lines.push(latestUpdate.body);
       }
-      
+
       // Add affected components from the latest update
-      if (latestUpdate.affected_components && latestUpdate.affected_components.length > 0) {
+      if (
+        latestUpdate.affected_components &&
+        latestUpdate.affected_components.length > 0
+      ) {
         lines.push('');
         lines.push('Component Status Changes:');
-        latestUpdate.affected_components.forEach(component => {
-          const oldStatusIcon = this.getComponentStatusIcon(component.old_status);
-          const newStatusIcon = this.getComponentStatusIcon(component.new_status);
-          lines.push(`• ${component.name}: ${oldStatusIcon} -> ${newStatusIcon}`);
+        latestUpdate.affected_components.forEach((component) => {
+          const oldStatusIcon = this.getComponentStatusIcon(
+            component.old_status,
+          );
+          const newStatusIcon = this.getComponentStatusIcon(
+            component.new_status,
+          );
+          lines.push(
+            `• ${component.name}: ${oldStatusIcon} -> ${newStatusIcon}`,
+          );
         });
       }
     }
 
     lines.push('');
-    lines.push(`Started: ${this.formatDateTime(incident.started_at || incident.created_at)}`);
+    lines.push(
+      `Started: ${this.formatDateTime(incident.started_at || incident.created_at)}`,
+    );
     if (incident.resolved_at) {
       lines.push(`Resolved: ${this.formatDateTime(incident.resolved_at)}`);
     } else if (incident.monitoring_at) {
-      lines.push(`Monitoring Since: ${this.formatDateTime(incident.monitoring_at)}`);
+      lines.push(
+        `Monitoring Since: ${this.formatDateTime(incident.monitoring_at)}`,
+      );
     }
 
     lines.push('');
@@ -212,7 +239,10 @@ export class AtlasStatuspageParser implements IBuiltinParser {
       lines.push(`🔗 View Incident Details: ${incident.shortlink}`);
     }
 
-    const deliveryType = this.getIncidentDeliveryType(incident.status, incident.resolved_at);
+    const deliveryType = this.getIncidentDeliveryType(
+      incident.status,
+      incident.resolved_at,
+    );
 
     return {
       title,
@@ -222,14 +252,18 @@ export class AtlasStatuspageParser implements IBuiltinParser {
     } as CreateMessageDto;
   }
 
-  private createComponentUpdateMessage(payload: StatuspageComponentWebhook): CreateMessageDto {
+  private createComponentUpdateMessage(
+    payload: StatuspageComponentWebhook,
+  ): CreateMessageDto {
     const { component, component_update, page } = payload;
-    
+
     const statusIcon = this.getComponentStatusIcon(component_update.new_status);
     const title = `${statusIcon} Component Update: ${component.name}`;
     const lines: string[] = [];
 
-    lines.push(`Status Change: ${this.formatComponentStatus(component_update.old_status)} -> ${this.formatComponentStatus(component_update.new_status)}`);
+    lines.push(
+      `Status Change: ${this.formatComponentStatus(component_update.old_status)} -> ${this.formatComponentStatus(component_update.new_status)}`,
+    );
     lines.push(`Component: ${component.name}`);
     if (component.description) {
       lines.push(`Description: ${component.description}`);
@@ -239,7 +273,9 @@ export class AtlasStatuspageParser implements IBuiltinParser {
     lines.push('');
     lines.push(`Updated: ${this.formatDateTime(component_update.created_at)}`);
 
-    const deliveryType = this.getComponentDeliveryType(component_update.new_status);
+    const deliveryType = this.getComponentDeliveryType(
+      component_update.new_status,
+    );
 
     return {
       title,
@@ -251,43 +287,43 @@ export class AtlasStatuspageParser implements IBuiltinParser {
 
   private formatStatus(status: string): string {
     const statusMap: Record<string, string> = {
-      'investigating': '🔍 Investigating',
-      'identified': '⚠️ Identified',
-      'monitoring': '👁️ Monitoring',
-      'resolved': '✅ Resolved',
-      'postmortem': '📝 Postmortem',
+      investigating: '🔍 Investigating',
+      identified: '⚠️ Identified',
+      monitoring: '👁️ Monitoring',
+      resolved: '✅ Resolved',
+      postmortem: '📝 Postmortem',
     };
     return statusMap[status.toLowerCase()] || status;
   }
 
   private formatComponentStatus(status: string): string {
     const statusMap: Record<string, string> = {
-      'operational': '✅ Operational',
-      'under_maintenance': '🔧 Under Maintenance',
-      'degraded_performance': '⚠️ Degraded Performance',
-      'partial_outage': '🔴 Partial Outage',
-      'major_outage': '🚨 Major Outage',
+      operational: '✅ Operational',
+      under_maintenance: '🔧 Under Maintenance',
+      degraded_performance: '⚠️ Degraded Performance',
+      partial_outage: '🔴 Partial Outage',
+      major_outage: '🚨 Major Outage',
     };
     return statusMap[status.toLowerCase()] || status;
   }
 
   private formatImpact(impact: string): string {
     const impactMap: Record<string, string> = {
-      'none': 'None',
-      'minor': '⚠️ Minor',
-      'major': '🔴 Major',
-      'critical': '🚨 Critical',
+      none: 'None',
+      minor: '⚠️ Minor',
+      major: '🔴 Major',
+      critical: '🚨 Critical',
     };
     return impactMap[impact.toLowerCase()] || impact;
   }
 
   private getComponentStatusIcon(status: string): string {
     const iconMap: Record<string, string> = {
-      'operational': '✅',
-      'under_maintenance': '🔧',
-      'degraded_performance': '⚠️',
-      'partial_outage': '🔴',
-      'major_outage': '🚨',
+      operational: '✅',
+      under_maintenance: '🔧',
+      degraded_performance: '⚠️',
+      partial_outage: '🔴',
+      major_outage: '🚨',
     };
     return iconMap[status.toLowerCase()] || '📢';
   }
@@ -301,14 +337,17 @@ export class AtlasStatuspageParser implements IBuiltinParser {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        timeZoneName: 'short'
+        timeZoneName: 'short',
       });
     } catch {
       return dateTimeStr;
     }
   }
 
-  private getIncidentDeliveryType(status: string, resolvedAt: string | null): NotificationDeliveryType {
+  private getIncidentDeliveryType(
+    status: string,
+    resolvedAt: string | null,
+  ): NotificationDeliveryType {
     if (resolvedAt) {
       return NotificationDeliveryType.NORMAL;
     }
@@ -339,4 +378,3 @@ export class AtlasStatuspageParser implements IBuiltinParser {
     } as CreateMessageDto;
   }
 }
-

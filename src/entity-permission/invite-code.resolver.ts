@@ -18,7 +18,9 @@ import { ResourceType } from '../auth/dto/auth.dto';
 export class InviteCodeResolver {
   constructor(private readonly inviteCodeService: InviteCodeService) {}
 
-  @Mutation(() => InviteCode, { description: 'Create a new invite code for a resource' })
+  @Mutation(() => InviteCode, {
+    description: 'Create a new invite code for a resource',
+  })
   async createInviteCode(
     @Args('input') input: CreateInviteCodeInput,
     @CurrentUser('id') userId: string,
@@ -47,7 +49,9 @@ export class InviteCodeResolver {
     return this.inviteCodeService.getInviteCodeById(id, userId);
   }
 
-  @Mutation(() => InviteCodeRedemptionResult, { description: 'Redeem an invite code to gain access' })
+  @Mutation(() => InviteCodeRedemptionResult, {
+    description: 'Redeem an invite code to gain access',
+  })
   async redeemInviteCode(
     @Args('input') input: RedeemInviteCodeInput,
     @CurrentUser('id') userId: string,
@@ -72,4 +76,3 @@ export class InviteCodeResolver {
     return true;
   }
 }
-

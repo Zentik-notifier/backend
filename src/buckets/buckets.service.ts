@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -12,7 +11,10 @@ import { Permission, ResourceType } from 'src/auth/dto/auth.dto';
 import { Repository, In } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { Bucket } from '../entities/bucket.entity';
-import { ExternalNotifySystem, ExternalNotifySystemType } from '../entities/external-notify-system.entity';
+import {
+  ExternalNotifySystem,
+  ExternalNotifySystemType,
+} from '../entities/external-notify-system.entity';
 import { UserBucket } from '../entities/user-bucket.entity';
 import { User } from '../entities/user.entity';
 import { EntityPermissionService } from '../entity-permission/entity-permission.service';
@@ -49,7 +51,7 @@ export class BucketsService {
     private readonly urlBuilderService: UrlBuilderService,
     private readonly eventEmitter: EventEmitter2,
     private readonly externalNotifyCredentialsStore: ExternalNotifyCredentialsStore,
-  ) { }
+  ) {}
 
   async create(
     userId: string,
@@ -107,9 +109,9 @@ export class BucketsService {
     try {
       await this.createUserBucket(userId, {
         bucketId: saved.id,
-        generateMagicCode: createBucketDto.generateMagicCode
+        generateMagicCode: createBucketDto.generateMagicCode,
       });
-    } catch (error) { }
+    } catch (error) {}
 
     const affectedSystemIds = reloaded?.externalNotifySystem
       ? [reloaded.externalNotifySystem.id]
@@ -217,7 +219,12 @@ export class BucketsService {
   async findOne(id: string, userId: string): Promise<Bucket> {
     const baseBucket = await this.bucketsRepository.findOne({
       where: { id },
-      relations: ['messages', 'messages.bucket', 'user', 'externalNotifySystem'],
+      relations: [
+        'messages',
+        'messages.bucket',
+        'user',
+        'externalNotifySystem',
+      ],
     });
 
     if (!baseBucket) {
@@ -272,12 +279,15 @@ export class BucketsService {
           (baseBucket as any).userBucket = userBucket || undefined;
         }
       }
-    } catch { }
+    } catch {}
 
     return baseBucket;
   }
 
-  async resolveBucketIdForUser(userId: string, bucketIdOrName: string): Promise<string | undefined> {
+  async resolveBucketIdForUser(
+    userId: string,
+    bucketIdOrName: string,
+  ): Promise<string | undefined> {
     if (!bucketIdOrName || typeof bucketIdOrName !== 'string') return undefined;
     const trimmed = bucketIdOrName.trim();
     if (!trimmed) return undefined;
@@ -306,37 +316,44 @@ export class BucketsService {
     bucket: Bucket,
     generateIconWithInitials: boolean = true,
   ): Promise<void> {
-    const attachmentsEnabled = await this.attachmentsService.isAttachmentsEnabled();
-    
+    const attachmentsEnabled =
+      await this.attachmentsService.isAttachmentsEnabled();
+
     if (attachmentsEnabled) {
       try {
-        const attachment = await this.attachmentsService.generateAndSaveBucketIcon(
-          userId,
-          bucket.id,
-          bucket.name,
-          bucket.color || '#007AFF',
-          bucket.icon,
-          generateIconWithInitials,
-        );
+        const attachment =
+          await this.attachmentsService.generateAndSaveBucketIcon(
+            userId,
+            bucket.id,
+            bucket.name,
+            bucket.color || '#007AFF',
+            bucket.icon,
+            generateIconWithInitials,
+          );
 
         // Build public URL for the attachment
-        const iconUrl = this.urlBuilderService.buildAttachmentUrl(attachment.id);
+        const iconUrl = this.urlBuilderService.buildAttachmentUrl(
+          attachment.id,
+        );
 
         // Update bucket with icon attachment UUID and iconUrl
         await this.bucketsRepository.update(bucket.id, {
           iconAttachmentUuid: attachment.id,
-          iconUrl: iconUrl
+          iconUrl: iconUrl,
         });
         bucket.iconAttachmentUuid = attachment.id;
         bucket.iconUrl = iconUrl;
       } catch (error) {
-        this.logger.error(`Failed to generate icon for bucket ${bucket.name}`, error.stack);
+        this.logger.error(
+          `Failed to generate icon for bucket ${bucket.name}`,
+          error.stack,
+        );
         // Don't fail bucket operation if icon generation fails
       }
     } else if (bucket.icon) {
       // If attachments are disabled but icon URL is provided, use it as iconUrl
       await this.bucketsRepository.update(bucket.id, {
-        iconUrl: bucket.icon
+        iconUrl: bucket.icon,
       });
       bucket.iconUrl = bucket.icon;
     }
@@ -411,13 +428,20 @@ export class BucketsService {
     }
 
     // Check if properties that affect icon generation have changed
-    const nameChanged = updateBucketDto.name !== undefined && updateBucketDto.name !== bucket.name;
-    const colorChanged = updateBucketDto.color !== undefined && updateBucketDto.color !== bucket.color;
-    const iconChanged = updateBucketDto.icon !== undefined && updateBucketDto.icon !== bucket.icon;
+    const nameChanged =
+      updateBucketDto.name !== undefined &&
+      updateBucketDto.name !== bucket.name;
+    const colorChanged =
+      updateBucketDto.color !== undefined &&
+      updateBucketDto.color !== bucket.color;
+    const iconChanged =
+      updateBucketDto.icon !== undefined &&
+      updateBucketDto.icon !== bucket.icon;
     const needsIconRegeneration = nameChanged || colorChanged || iconChanged;
 
     // Store generateIconWithInitials before updating bucket
-    const generateIconWithInitials = updateBucketDto.generateIconWithInitials ?? true;
+    const generateIconWithInitials =
+      updateBucketDto.generateIconWithInitials ?? true;
 
     const {
       generateIconWithInitials: _g,
@@ -478,9 +502,10 @@ export class BucketsService {
 
     if (previousExternalSystemId || newExternalSystemId) {
       const payload: BucketLinksChangedPayload = {
-        affectedSystemIds: [previousExternalSystemId, newExternalSystemId].filter(
-          Boolean,
-        ) as string[],
+        affectedSystemIds: [
+          previousExternalSystemId,
+          newExternalSystemId,
+        ].filter(Boolean) as string[],
       };
       this.eventEmitter.emit(BUCKET_LINKS_CHANGED, payload);
     }
@@ -531,9 +556,15 @@ export class BucketsService {
       `Bucket deleted: dbId=${bucket.id} originalId=${id} by user ${userId}`,
     );
     try {
-      await this.eventTrackingService.trackBucketDeletion(bucket.user.id, bucket.id);
+      await this.eventTrackingService.trackBucketDeletion(
+        bucket.user.id,
+        bucket.id,
+      );
     } catch (error) {
-      this.logger.error(`Failed to track bucket deletion event for bucket ${bucket.id}`, error.stack);
+      this.logger.error(
+        `Failed to track bucket deletion event for bucket ${bucket.id}`,
+        error.stack,
+      );
     }
 
     await this.bucketsRepository.remove(bucket);
@@ -557,7 +588,6 @@ export class BucketsService {
       .where('bucket.id = :bucketId', { bucketId })
       .getCount();
   }
-
 
   async createUserBucket(
     userId: string,
@@ -764,18 +794,19 @@ export class BucketsService {
     const isModerator = isAdmin || (user && user.role === UserRole.MODERATOR);
 
     // Get all permissions for this bucket and user
-    const allPermissions = await this.entityPermissionService.getResourcePermissions(
-      ResourceType.BUCKET,
-      bucket.id,
-      userId,
-    );
+    const allPermissions =
+      await this.entityPermissionService.getResourcePermissions(
+        ResourceType.BUCKET,
+        bucket.id,
+        userId,
+      );
 
     const permissions = allPermissions.flatMap((p) => p.permissions);
 
     // Check if user has read permission
     const canRead =
       isOwner ||
-      (bucket.isAdmin && (isModerator)) ||
+      (bucket.isAdmin && isModerator) ||
       bucket.isPublic ||
       permissions.includes(Permission.READ) ||
       permissions.includes(Permission.WRITE) ||
@@ -797,18 +828,18 @@ export class BucketsService {
       permissions.includes(Permission.ADMIN);
 
     // Check if user can admin
-    const canAdmin =
-      isOwner || permissions.includes(Permission.ADMIN);
+    const canAdmin = isOwner || permissions.includes(Permission.ADMIN);
 
     // Check if bucket is shared with this user
     const isSharedWithMe = !isOwner && permissions.length > 0;
 
     // Count shared users by counting permissions for this resource
-    const sharedPermissions = await this.entityPermissionService.getResourcePermissions(
-      ResourceType.BUCKET,
-      bucket.id,
-      userId,
-    );
+    const sharedPermissions =
+      await this.entityPermissionService.getResourcePermissions(
+        ResourceType.BUCKET,
+        bucket.id,
+        userId,
+      );
     const sharedCount = sharedPermissions.length;
 
     return {
@@ -822,15 +853,23 @@ export class BucketsService {
     };
   }
 
-  async findUserBucketByMagicCode(magicCode: string): Promise<UserBucket | null> {
+  async findUserBucketByMagicCode(
+    magicCode: string,
+  ): Promise<UserBucket | null> {
     return this.userBucketRepository.findOne({
       where: { magicCode },
       relations: ['bucket'],
     });
   }
 
-  async regenerateMagicCode(userId: string, bucketId: string): Promise<UserBucket> {
-    const userBucket = await this.findUserBucketByBucketAndUser(bucketId, userId);
+  async regenerateMagicCode(
+    userId: string,
+    bucketId: string,
+  ): Promise<UserBucket> {
+    const userBucket = await this.findUserBucketByBucketAndUser(
+      bucketId,
+      userId,
+    );
     if (!userBucket) {
       throw new NotFoundException('User bucket relationship not found');
     }
@@ -840,7 +879,10 @@ export class BucketsService {
   }
 
   async deleteMagicCode(userId: string, bucketId: string): Promise<UserBucket> {
-    const userBucket = await this.findUserBucketByBucketAndUser(bucketId, userId);
+    const userBucket = await this.findUserBucketByBucketAndUser(
+      bucketId,
+      userId,
+    );
     if (!userBucket) {
       throw new NotFoundException('User bucket relationship not found');
     }
@@ -854,7 +896,10 @@ export class BucketsService {
     bucketId: string,
     customName: string | null,
   ): Promise<UserBucket> {
-    const userBucket = await this.findUserBucketByBucketAndUser(bucketId, userId);
+    const userBucket = await this.findUserBucketByBucketAndUser(
+      bucketId,
+      userId,
+    );
     if (!userBucket) {
       throw new NotFoundException('User bucket relationship not found');
     }

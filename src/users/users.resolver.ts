@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  UseGuards,
+} from '@nestjs/common';
 import { Args, Mutation, Query, Resolver, Subscription } from '@nestjs/graphql';
 import { AuthService } from '../auth/auth.service';
 import { ChangePasswordDto, UpdateProfileDto } from '../auth/dto';
@@ -194,11 +199,15 @@ export class UsersResolver {
     // Reuse authService.register for validation and creation
     // Skip email confirmation by default (true), but allow admin to override
     const skipEmailConfirmation = input.skipEmailConfirmation ?? true;
-    const res = await this.authService.register({
-      email: input.email,
-      username: input.username,
-      password: input.password,
-    }, {}, { skipEmailConfirmation });
+    const res = await this.authService.register(
+      {
+        email: input.email,
+        username: input.username,
+        password: input.password,
+      },
+      {},
+      { skipEmailConfirmation },
+    );
     if (!res?.user) {
       throw new BadRequestException('Failed to create user');
     }
@@ -207,9 +216,7 @@ export class UsersResolver {
 
   @Mutation(() => Boolean)
   @UseGuards(JwtOrAccessTokenGuard, AdminOnlyGuard)
-  async adminDeleteUser(
-    @Args('userId') userId: string,
-  ): Promise<boolean> {
+  async adminDeleteUser(@Args('userId') userId: string): Promise<boolean> {
     await this.usersService.deleteAccount(userId);
     return true;
   }
@@ -248,6 +255,9 @@ export class UsersResolver {
     @CurrentUser('id') userId: string,
     @Args({ name: 'eventTypes', type: () => [String] }) eventTypes: string[],
   ): Promise<string[]> {
-    return this.usersService.upsertMyAdminSubscription(userId, eventTypes as any);
+    return this.usersService.upsertMyAdminSubscription(
+      userId,
+      eventTypes as any,
+    );
   }
 }

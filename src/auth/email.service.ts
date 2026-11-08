@@ -42,7 +42,7 @@ export class EmailService {
     private serverSettingsService: ServerSettingsService,
     private eventTrackingService: EventTrackingService,
   ) {
-    this.ensureInitialized().catch(error => {
+    this.ensureInitialized().catch((error) => {
       this.logger.error('Error initializing email service', error);
     });
   }
@@ -226,9 +226,9 @@ export class EmailService {
       );
       this.logger.error(`Resend error details: ${JSON.stringify(error)}`);
 
-       await this.safeTrackEmailFailed(options, 'resend', error.message, {
-         provider: 'Resend',
-       });
+      await this.safeTrackEmailFailed(options, 'resend', error.message, {
+        provider: 'Resend',
+      });
       return false;
     }
   }
@@ -249,7 +249,9 @@ export class EmailService {
       const fromName = await this.serverSettingsService.getStringValue(
         ServerSettingType.EmailFromName,
       );
-      const from = fromName ? `${fromName} <${fromEmail || 'noreply@zentik.app'}>` : (fromEmail || 'noreply@zentik.app');
+      const from = fromName
+        ? `${fromName} <${fromEmail || 'noreply@zentik.app'}>`
+        : fromEmail || 'noreply@zentik.app';
 
       const mailOptions = {
         from,
@@ -565,7 +567,10 @@ ${team}`;
       }
       return !!this.resend;
     } else {
-      if (!this.transporter && (mockMode === 'success' || mockMode === 'fail')) {
+      if (
+        !this.transporter &&
+        (mockMode === 'success' || mockMode === 'fail')
+      ) {
         this.logger.warn(
           'SMTP transporter not configured but EMAIL_MOCK_MODE is set, treating email as enabled for mock.',
         );

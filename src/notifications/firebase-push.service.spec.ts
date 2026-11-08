@@ -35,20 +35,22 @@ describe('FirebasePushService', () => {
   beforeEach(async () => {
     // Reset mocks
     mockServerSettingsService.getSettingByType.mockReset();
-    
+
     // Setup default Firebase configuration
-    mockServerSettingsService.getSettingByType.mockImplementation((type: any) => {
-      switch (type) {
-        case 'FirebaseProjectId':
-          return Promise.resolve({ valueText: 'test-project-id' });
-        case 'FirebasePrivateKey':
-          return Promise.resolve({ valueText: 'test-private-key' });
-        case 'FirebaseClientEmail':
-          return Promise.resolve({ valueText: 'test@example.com' });
-        default:
-          return Promise.resolve({ valueText: 'test-value' });
-      }
-    });
+    mockServerSettingsService.getSettingByType.mockImplementation(
+      (type: any) => {
+        switch (type) {
+          case 'FirebaseProjectId':
+            return Promise.resolve({ valueText: 'test-project-id' });
+          case 'FirebasePrivateKey':
+            return Promise.resolve({ valueText: 'test-private-key' });
+          case 'FirebaseClientEmail':
+            return Promise.resolve({ valueText: 'test@example.com' });
+          default:
+            return Promise.resolve({ valueText: 'test-value' });
+        }
+      },
+    );
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

@@ -15,7 +15,7 @@ export class OAuthProvidersService {
   constructor(
     @InjectRepository(OAuthProvider)
     private readonly oauthProvidersRepository: Repository<OAuthProvider>,
-  ) { }
+  ) {}
 
   private toEnumFromKey(key: string): OAuthProviderType | null {
     if (!key) return null;
@@ -28,7 +28,6 @@ export class OAuthProvidersService {
 
     // For custom providers, use customTypeId from additionalConfig if available
     if (provider.type === OAuthProviderType.CUSTOM) {
-
       if (provider.additionalConfig) {
         try {
           const config = JSON.parse(provider.additionalConfig);
@@ -37,16 +36,23 @@ export class OAuthProvidersService {
             providerKey = config.customTypeId;
           } else {
             providerKey = provider.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-            this.logger.warn(`⚠️ No customTypeId found for ${provider.name}, using sanitized name: ${providerKey}`);
+            this.logger.warn(
+              `⚠️ No customTypeId found for ${provider.name}, using sanitized name: ${providerKey}`,
+            );
           }
         } catch (error) {
           // Fallback: use a sanitized version of the provider name as providerKey
           providerKey = provider.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-          this.logger.error(`❌ Failed to parse additionalConfig for ${provider.name}, using sanitized name: ${providerKey}`, error);
+          this.logger.error(
+            `❌ Failed to parse additionalConfig for ${provider.name}, using sanitized name: ${providerKey}`,
+            error,
+          );
         }
       } else {
         providerKey = provider.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-        this.logger.warn(`⚠️ Custom provider ${provider.name} has no additionalConfig, using sanitized name: ${providerKey}`);
+        this.logger.warn(
+          `⚠️ Custom provider ${provider.name} has no additionalConfig, using sanitized name: ${providerKey}`,
+        );
       }
     }
 
@@ -60,16 +66,22 @@ export class OAuthProvidersService {
     this.registryService = registryService;
   }
 
-  async create(createOAuthProviderDto: CreateOAuthProviderDto): Promise<OAuthProvider> {
+  async create(
+    createOAuthProviderDto: CreateOAuthProviderDto,
+  ): Promise<OAuthProvider> {
     // Ensure uniqueness by type
     const existingProvider = await this.oauthProvidersRepository.findOne({
       where: { type: createOAuthProviderDto.type },
     });
     if (existingProvider) {
-      throw new Error(`OAuth provider '${createOAuthProviderDto.type}' already exists`);
+      throw new Error(
+        `OAuth provider '${createOAuthProviderDto.type}' already exists`,
+      );
     }
 
-    const provider = this.oauthProvidersRepository.create(createOAuthProviderDto);
+    const provider = this.oauthProvidersRepository.create(
+      createOAuthProviderDto,
+    );
     const savedProvider = await this.oauthProvidersRepository.save(provider);
 
     // Notify registry if available
@@ -106,20 +118,24 @@ export class OAuthProvidersService {
     if (enumVal) {
       // For non-custom providers, find by type
       if (enumVal !== OAuthProviderType.CUSTOM) {
-        const provider = await this.oauthProvidersRepository.findOne({ where: { type: enumVal } });
+        const provider = await this.oauthProvidersRepository.findOne({
+          where: { type: enumVal },
+        });
         return provider;
       }
 
       // For "custom" key, return the first custom provider (backward compatibility)
       if (providerId.toLowerCase() === 'custom') {
-        const provider = await this.oauthProvidersRepository.findOne({ where: { type: OAuthProviderType.CUSTOM } });
+        const provider = await this.oauthProvidersRepository.findOne({
+          where: { type: OAuthProviderType.CUSTOM },
+        });
         return provider;
       }
     }
 
     // For custom providers with customTypeId, search in additionalConfig
     const customProviders = await this.oauthProvidersRepository.find({
-      where: { type: OAuthProviderType.CUSTOM }
+      where: { type: OAuthProviderType.CUSTOM },
     });
 
     for (const provider of customProviders) {
@@ -130,12 +146,17 @@ export class OAuthProvidersService {
             return provider;
           }
         } catch (error) {
-          this.logger.warn(`⚠️ Failed to parse additionalConfig for provider ${provider.name}:`, error);
+          this.logger.warn(
+            `⚠️ Failed to parse additionalConfig for provider ${provider.name}:`,
+            error,
+          );
           // Skip providers with invalid additionalConfig
         }
       } else {
         // Check if the sanitized name matches
-        const sanitizedName = provider.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const sanitizedName = provider.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
         if (sanitizedName === providerId) {
           return provider;
         }
@@ -158,7 +179,9 @@ export class OAuthProvidersService {
       select: ['isEnabled'],
     });
     const isEnabled = !!provider?.isEnabled;
-    this.logger.debug(`🔍 Provider ${providerKey} enabled status: ${isEnabled}`);
+    this.logger.debug(
+      `🔍 Provider ${providerKey} enabled status: ${isEnabled}`,
+    );
     return isEnabled;
   }
 
@@ -178,18 +201,20 @@ export class OAuthProvidersService {
     });
 
     // Map to public DTO, excluding sensitive information
-    const publicProviders: OAuthProviderPublicDto[] = providers.map((provider) => {
-      const providerKey = this.getProviderKey(provider);
-      return {
-        id: provider.id,
-        name: provider.name,
-        type: provider.type,
-        iconUrl: provider.iconUrl,
-        color: provider.color,
-        textColor: provider.textColor,
-        providerKey,
-      };
-    });
+    const publicProviders: OAuthProviderPublicDto[] = providers.map(
+      (provider) => {
+        const providerKey = this.getProviderKey(provider);
+        return {
+          id: provider.id,
+          name: provider.name,
+          type: provider.type,
+          iconUrl: provider.iconUrl,
+          color: provider.color,
+          textColor: provider.textColor,
+          providerKey,
+        };
+      },
+    );
 
     return publicProviders;
   }
@@ -199,7 +224,6 @@ export class OAuthProvidersService {
     updateOAuthProviderDto: UpdateOAuthProviderDto,
   ): Promise<OAuthProvider> {
     const provider = await this.findOne(id);
-
 
     Object.assign(provider, updateOAuthProviderDto);
     const updatedProvider = await this.oauthProvidersRepository.save(provider);
@@ -272,8 +296,12 @@ export class OAuthProvidersService {
       return null;
     }
 
-    this.logger.log(`✅ Returning config for provider: ${provider.name} (${provider.type})`);
-    this.logger.debug(`🔍 Provider config - clientId: ${provider.clientId ? '[SET]' : '[NOT SET]'}, callbackUrl: ${provider.callbackUrl}`);
+    this.logger.log(
+      `✅ Returning config for provider: ${provider.name} (${provider.type})`,
+    );
+    this.logger.debug(
+      `🔍 Provider config - clientId: ${provider.clientId ? '[SET]' : '[NOT SET]'}, callbackUrl: ${provider.callbackUrl}`,
+    );
 
     return {
       clientId: provider.clientId,

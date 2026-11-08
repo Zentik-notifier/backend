@@ -1,4 +1,8 @@
-import { StatusIoParser, StatusIoIncidentPayload, StatusIoMaintenancePayload } from './status-io.parser';
+import {
+  StatusIoParser,
+  StatusIoIncidentPayload,
+  StatusIoMaintenancePayload,
+} from './status-io.parser';
 import { NotificationDeliveryType } from '../../notifications/notifications.types';
 import { PayloadMapperBuiltInType } from '../../entities/payload-mapper.entity';
 
@@ -15,11 +19,15 @@ describe('StatusIoParser', () => {
     });
 
     it('should have correct builtInType', () => {
-      expect(parser.builtInType).toBe(PayloadMapperBuiltInType.ZENTIK_STATUS_IO);
+      expect(parser.builtInType).toBe(
+        PayloadMapperBuiltInType.ZENTIK_STATUS_IO,
+      );
     });
 
     it('should have correct description', () => {
-      expect(parser.description).toBe('Parser for Status.io webhooks - handles incidents and scheduled maintenance events');
+      expect(parser.description).toBe(
+        'Parser for Status.io webhooks - handles incidents and scheduled maintenance events',
+      );
     });
   });
 
@@ -40,7 +48,8 @@ describe('StatusIoParser', () => {
         components: [],
         containers: [],
         details: 'A database instance has become unhealthy',
-        incident_url: 'https://status.io/pages/incident/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
+        incident_url:
+          'https://status.io/pages/incident/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
         status_page_url: 'https://status.io/pages/5516e01e2e55e4e917000005',
       };
 
@@ -61,7 +70,8 @@ describe('StatusIoParser', () => {
         components: [],
         containers: [],
         details: 'We are upgrading servers',
-        maintenance_url: 'https://status.io/pages/maintenance/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
+        maintenance_url:
+          'https://status.io/pages/maintenance/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
         status_page_url: 'https://status.io/pages/5516e01e2e55e4e917000005',
       };
 
@@ -107,8 +117,10 @@ describe('StatusIoParser', () => {
           { name: 'Ireland', _id: '5516e01e2e55e4e917000014' },
           { name: 'London', _id: '551ed5d3590f5a3b10000008' },
         ],
-        details: 'A database instance has become unhealthy and removed from the cluster.',
-        incident_url: 'https://status.io/pages/incident/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
+        details:
+          'A database instance has become unhealthy and removed from the cluster.',
+        incident_url:
+          'https://status.io/pages/incident/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
         status_page_url: 'https://status.io/pages/5516e01e2e55e4e917000005',
       };
 
@@ -145,7 +157,8 @@ describe('StatusIoParser', () => {
         components: [],
         containers: [],
         details: 'All systems have been restored.',
-        incident_url: 'https://status.io/pages/incident/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
+        incident_url:
+          'https://status.io/pages/incident/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
         status_page_url: 'https://status.io/pages/5516e01e2e55e4e917000005',
       };
 
@@ -168,15 +181,14 @@ describe('StatusIoParser', () => {
         datetime_end: '2015-04-03T18:45:00+00:00',
         current_status: 'Planned Maintenance',
         infrastructure_affected: [],
-        components: [
-          { name: 'Web Server', _id: '551ed627b556f14210000005' },
-        ],
+        components: [{ name: 'Web Server', _id: '551ed627b556f14210000005' }],
         containers: [
           { name: 'US East', _id: '551ed5ac590f5a3b10000006' },
           { name: 'US West', _id: '551ed5b1c9f9404110000005' },
         ],
         details: 'We are performing scheduled server upgrades.',
-        maintenance_url: 'https://status.io/pages/maintenance/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
+        maintenance_url:
+          'https://status.io/pages/maintenance/5516e01e2e55e4e917000005/5116e01e2e33e4e413000001',
         status_page_url: 'https://status.io/pages/5516e01e2e55e4e917000005',
       };
 
@@ -222,4 +234,3 @@ describe('StatusIoParser', () => {
     });
   });
 });
-

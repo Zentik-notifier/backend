@@ -13,7 +13,7 @@ import {
   Post,
   Query,
   Res,
-  UseGuards
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -67,7 +67,7 @@ export class AuthController {
     private sessionService: SessionService,
     private oauthProvidersService: OAuthProvidersService,
     private eventTrackingService: EventTrackingService,
-  ) { }
+  ) {}
 
   @Post('register')
   @ApiOperation({ summary: 'User registration' })
@@ -118,7 +118,10 @@ export class AuthController {
 
   @Post('apple/login')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Apple mobile login: returns session and persists provider response' })
+  @ApiOperation({
+    summary:
+      'Apple mobile login: returns session and persists provider response',
+  })
   @ApiBody({ type: MobileAppleAuthDto })
   async appleLogin(
     @Ip() ip: string,
@@ -129,7 +132,9 @@ export class AuthController {
       ipAddress: ip,
       userAgent,
       deviceName: body.deviceName,
-      operatingSystem: body.platform ? `${body.platform}${body.osVersion ? ' ' + body.osVersion : ''}` : body.osVersion,
+      operatingSystem: body.platform
+        ? `${body.platform}${body.osVersion ? ' ' + body.osVersion : ''}`
+        : body.osVersion,
       browser: body.browser,
     });
   }
@@ -140,13 +145,19 @@ export class AuthController {
   @ApiBearerAuth()
   @Post('apple/connect')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Connect Apple Sign In identity to current user (no login)' })
+  @ApiOperation({
+    summary: 'Connect Apple Sign In identity to current user (no login)',
+  })
   @ApiBody({ type: MobileAppleAuthDto })
   async appleConnect(
     @GetUser('id') userId: string,
     @Body() body: MobileAppleAuthDto,
   ): Promise<{ success: boolean }> {
-    const ok = await this.authService.connectMobileAppleIdentity(userId, body, {});
+    const ok = await this.authService.connectMobileAppleIdentity(
+      userId,
+      body,
+      {},
+    );
     return { success: ok };
   }
 
@@ -355,9 +366,13 @@ export class AuthController {
     @GetUser() user: any,
     @Res() res: any,
   ): Promise<any> {
-    this.logger.log(`🔄 [Controller] OAuth callback received for provider: ${provider}`);
-    this.logger.debug(`🔄 [Controller] OAuth callback details - redirect: ${redirect}, locale: ${locale}, state: ${state}, user: ${user?.email || 'anonymous'}`);
-    
+    this.logger.log(
+      `🔄 [Controller] OAuth callback received for provider: ${provider}`,
+    );
+    this.logger.debug(
+      `🔄 [Controller] OAuth callback details - redirect: ${redirect}, locale: ${locale}, state: ${state}, user: ${user?.email || 'anonymous'}`,
+    );
+
     return this.authService.processOAuthProviderCallback(
       provider,
       redirect,
@@ -643,7 +658,9 @@ export class AuthController {
     status: 400,
     description: 'Invalid or expired code',
   })
-  async exchangeCode(@Body() body: { code: string; sessionId?: string }): Promise<LoginResponse> {
+  async exchangeCode(
+    @Body() body: { code: string; sessionId?: string },
+  ): Promise<LoginResponse> {
     const { code, sessionId } = body;
     return this.authService.exchangeOAuthCode(code, sessionId);
   }

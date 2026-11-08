@@ -21,5 +21,3 @@ export class CreateUserLogInput {
   @IsString()
   userId?: string;
 }
-
-

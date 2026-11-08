@@ -499,7 +499,7 @@ export function getIconForPlatform(
 ): string {
   const mapping = ZENTIK_ICON_MAPPINGS[zentikIcon];
   if (!mapping) return zentikIcon;
-  
+
   // Map DevicePlatform enum (IOS, ANDROID, WEB) to IconPlatformMapping keys (ios, android, web)
   const platformKey = platform.toLowerCase() as keyof IconPlatformMapping;
   return mapping[platformKey] || zentikIcon;

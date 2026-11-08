@@ -5,7 +5,10 @@ import { Notification } from '../entities/notification.entity';
 import { UserDevice } from '../entities/user-device.entity';
 import { DevicePlatform } from '../users/dto';
 import { IOSPushService } from './ios-push.service';
-import { AutoActionSettings, generateAutomaticActions } from './notification-actions.util';
+import {
+  AutoActionSettings,
+  generateAutomaticActions,
+} from './notification-actions.util';
 import { MediaType, NotificationActionType } from './notifications.types';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
 import { ServerSettingType } from '../entities/server-setting.entity';
@@ -33,7 +36,7 @@ export class FirebasePushService {
     private readonly iosPushService: IOSPushService,
     private localeService: LocaleService,
     private serverSettingsService: ServerSettingsService,
-  ) { }
+  ) {}
 
   /**
    * Ensure Firebase is initialized before use (lazy initialization)
@@ -46,9 +49,21 @@ export class FirebasePushService {
 
   private async initializeFirebase(): Promise<void> {
     try {
-      const projectId = (await this.serverSettingsService.getSettingByType(ServerSettingType.FirebaseProjectId))?.valueText;
-      const privateKey = (await this.serverSettingsService.getSettingByType(ServerSettingType.FirebasePrivateKey))?.valueText?.replace(/\\n/g, '\n');
-      const clientEmail = (await this.serverSettingsService.getSettingByType(ServerSettingType.FirebaseClientEmail))?.valueText;
+      const projectId = (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.FirebaseProjectId,
+        )
+      )?.valueText;
+      const privateKey = (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.FirebasePrivateKey,
+        )
+      )?.valueText?.replace(/\\n/g, '\n');
+      const clientEmail = (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.FirebaseClientEmail,
+        )
+      )?.valueText;
 
       if (!projectId || !privateKey || !clientEmail) {
         this.logger.warn(
@@ -128,11 +143,8 @@ export class FirebasePushService {
       const tokens: string[] = devices
         .map((d) => d.deviceToken)
         .filter((t): t is string => typeof t === 'string' && t.length > 0);
-      const { message: firebaseMessage, privatizedPayload } = await this.buildFirebaseMessage(
-        notification,
-        tokens,
-        userSettings,
-      );
+      const { message: firebaseMessage, privatizedPayload } =
+        await this.buildFirebaseMessage(notification, tokens, userSettings);
       this.logger.debug(
         `Sending notification "${notification.id}" to ${devices.length} device(s)`,
       );
@@ -211,7 +223,10 @@ export class FirebasePushService {
     notification: Notification,
     deviceTokens: string[],
     userSettings?: AutoActionSettings,
-  ): Promise<{ message: admin.messaging.MulticastMessage; privatizedPayload: admin.messaging.MulticastMessage }> {
+  ): Promise<{
+    message: admin.messaging.MulticastMessage;
+    privatizedPayload: admin.messaging.MulticastMessage;
+  }> {
     const message = notification.message;
     // Generate automatic actions for Android
     const automaticActions = generateAutomaticActions(
@@ -221,17 +236,16 @@ export class FirebasePushService {
       userSettings,
     );
 
-    const { payload: iosPayload } =
-      await this.iosPushService.buildAPNsPayload(
-        notification,
-        userSettings,
-      );
+    const { payload: iosPayload } = await this.iosPushService.buildAPNsPayload(
+      notification,
+      userSettings,
+    );
     // Build basic notification payload
     const payload: admin.messaging.MulticastMessage = {
       tokens: deviceTokens,
       apns: {
         payload: {
-          ...iosPayload
+          ...iosPayload,
         },
       },
     };
@@ -266,9 +280,9 @@ export class FirebasePushService {
       const effectiveTapAction = message.tapAction
         ? message.tapAction
         : ({
-          type: NotificationActionType.OPEN_NOTIFICATION,
-          value: notification.id,
-        } as any);
+            type: NotificationActionType.OPEN_NOTIFICATION,
+            value: notification.id,
+          } as any);
       payload.data.tapAction = JSON.stringify(effectiveTapAction);
     }
 
@@ -284,7 +298,9 @@ export class FirebasePushService {
    * Privatize sensitive fields in Firebase payload for logging/tracking purposes
    * Returns a copy of the payload with sensitive fields privatized
    */
-  private privatizeFirebasePayload(payload: admin.messaging.MulticastMessage): admin.messaging.MulticastMessage {
+  private privatizeFirebasePayload(
+    payload: admin.messaging.MulticastMessage,
+  ): admin.messaging.MulticastMessage {
     const privatized = JSON.parse(JSON.stringify(payload)); // Deep copy
 
     // Privatize iOS payload if present (contains sensitive data)
@@ -309,7 +325,9 @@ export class FirebasePushService {
       if (privatized.apns.payload.tap) {
         privatized.apns.payload.tap = {
           ...privatized.apns.payload.tap,
-          value: privatized.apns.payload.tap.value ? `${String(privatized.apns.payload.tap.value).substring(0, 8)}...` : privatized.apns.payload.tap.value,
+          value: privatized.apns.payload.tap.value
+            ? `${String(privatized.apns.payload.tap.value).substring(0, 8)}...`
+            : privatized.apns.payload.tap.value,
         };
       }
     }

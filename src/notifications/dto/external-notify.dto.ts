@@ -1,6 +1,12 @@
 import { registerEnumType } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsObject, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsObject,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 
 export enum ExternalPlatform {
   IOS = 'IOS',
@@ -117,7 +123,7 @@ export class ExternalNotifyRequestDto {
         encrypted: {
           payload: {
             aps: { alert: { title: 'Encrypted Notification' } },
-            e: '...encrypted blob...'
+            e: '...encrypted blob...',
           },
           priority: 10,
           topic: 'com.example.app',
@@ -201,7 +207,8 @@ export interface ExternalNotifyResponseBaseDto {
 /**
  * iOS-specific notify-external response, enriched with delivery metadata.
  */
-export interface ExternalNotifyResponseIosDto extends ExternalNotifyResponseBaseDto {
+export interface ExternalNotifyResponseIosDto
+  extends ExternalNotifyResponseBaseDto {
   platform: ExternalPlatform.IOS;
   sentWith?: IosDeliveryStrategy;
   availableMethods?: IosDeliveryStrategy[];

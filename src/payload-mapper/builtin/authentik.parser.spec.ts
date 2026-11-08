@@ -14,7 +14,9 @@ describe('AuthentikParser', () => {
 
   describe('builtInType', () => {
     it('should return ZENTIK_AUTHENTIK', async () => {
-      expect(parser.builtInType).toBe(PayloadMapperBuiltInType.ZENTIK_AUTHENTIK);
+      expect(parser.builtInType).toBe(
+        PayloadMapperBuiltInType.ZENTIK_AUTHENTIK,
+      );
     });
   });
 

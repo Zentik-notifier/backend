@@ -87,7 +87,8 @@ export class CreateBucketDto {
   @Field(() => String, { nullable: true })
   @ApiProperty({
     required: false,
-    description: 'External notify system to link (e.g. NTFY). Use with externalSystemChannel.',
+    description:
+      'External notify system to link (e.g. NTFY). Use with externalSystemChannel.',
   })
   @IsOptional()
   @IsString()
@@ -96,7 +97,8 @@ export class CreateBucketDto {
   @Field(() => String, { nullable: true })
   @ApiProperty({
     required: false,
-    description: 'Topic/channel on the linked external system. Used with externalNotifySystemId.',
+    description:
+      'Topic/channel on the linked external system. Used with externalNotifySystemId.',
   })
   @IsOptional()
   @IsString()
@@ -105,7 +107,8 @@ export class CreateBucketDto {
   @Field(() => String, { nullable: true })
   @ApiProperty({
     required: false,
-    description: 'Gotify application token for this bucket (systemId+channel). Required when linking to Gotify.',
+    description:
+      'Gotify application token for this bucket (systemId+channel). Required when linking to Gotify.',
   })
   @IsOptional()
   @IsString()

@@ -65,7 +65,7 @@ describe('BuiltinParserService', () => {
     });
 
     it('should return parser by enum type', () => {
-      const parser =       service.getParser(
+      const parser = service.getParser(
         PayloadMapperBuiltInType.ZENTIK_AUTHENTIK,
       );
       expect(parser).toBe(authentikParser);
@@ -240,7 +240,7 @@ describe('BuiltinParserService', () => {
 
     it('should throw error for unknown parser', async () => {
       await expect(
-        service.transformPayload('unknown', mockPayload)
+        service.transformPayload('unknown', mockPayload),
       ).rejects.toThrow('Builtin parser not found: unknown');
     });
   });

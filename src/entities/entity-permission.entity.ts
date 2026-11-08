@@ -63,8 +63,14 @@ export class EntityPermission {
   @Column({ nullable: true })
   expiresAt: Date;
 
-  @Field(() => String, { nullable: true, description: 'Invite code ID used to create this permission' })
-  @ApiProperty({ required: false, description: 'Invite code ID used to create this permission' })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Invite code ID used to create this permission',
+  })
+  @ApiProperty({
+    required: false,
+    description: 'Invite code ID used to create this permission',
+  })
   @Column({ type: 'uuid', nullable: true })
   inviteCodeId: string | null;
 

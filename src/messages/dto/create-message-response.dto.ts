@@ -9,6 +9,8 @@ export class CreateMessageResponseDto {
   message: Message;
 
   @Field(() => Int)
-  @ApiProperty({ description: 'Number of notifications created for this message' })
+  @ApiProperty({
+    description: 'Number of notifications created for this message',
+  })
   notificationsCount: number;
 }

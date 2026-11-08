@@ -3,25 +3,18 @@ import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { GetUser } from '../auth/decorators/get-user.decorator';
 import { JwtOrAccessTokenGuard } from '../auth/guards/jwt-or-access-token.guard';
 import { UserTemplate } from '../entities/user-template.entity';
-import {
-  CreateUserTemplateDto,
-  UpdateUserTemplateDto,
-} from './dto';
+import { CreateUserTemplateDto, UpdateUserTemplateDto } from './dto';
 import { UserTemplatesService } from './user-templates.service';
 
 @Resolver(() => UserTemplate)
 @UseGuards(JwtOrAccessTokenGuard)
 export class UserTemplatesResolver {
-  constructor(
-    private readonly userTemplatesService: UserTemplatesService,
-  ) {}
+  constructor(private readonly userTemplatesService: UserTemplatesService) {}
 
   @Query(() => [UserTemplate], {
     description: 'Get all user templates for the authenticated user',
   })
-  async userTemplates(
-    @GetUser('id') userId: string,
-  ): Promise<UserTemplate[]> {
+  async userTemplates(@GetUser('id') userId: string): Promise<UserTemplate[]> {
     return this.userTemplatesService.findAll(userId);
   }
 

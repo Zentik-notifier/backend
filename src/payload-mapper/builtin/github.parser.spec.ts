@@ -331,7 +331,14 @@ describe('GitHubParser', () => {
           id: 575967546,
           name: 'web',
           active: true,
-          events: ['issues', 'registry_package', 'release', 'star', 'watch', 'workflow_job'],
+          events: [
+            'issues',
+            'registry_package',
+            'release',
+            'star',
+            'watch',
+            'workflow_job',
+          ],
           config: {
             content_type: 'json',
             insecure_ssl: '0',
@@ -413,8 +420,7 @@ describe('GitHubParser', () => {
           head_branch: 'main',
           status: 'completed',
           conclusion: 'success',
-          html_url:
-            'https://github.com/owner/test-repo/actions/runs/123456',
+          html_url: 'https://github.com/owner/test-repo/actions/runs/123456',
         },
       };
 
@@ -447,8 +453,7 @@ describe('GitHubParser', () => {
           head_branch: 'main',
           status: 'completed',
           conclusion: 'failure',
-          html_url:
-            'https://github.com/owner/test-repo/actions/runs/123456',
+          html_url: 'https://github.com/owner/test-repo/actions/runs/123456',
         },
       };
 
@@ -481,7 +486,8 @@ describe('GitHubParser', () => {
           head_branch: 'main',
           status: 'queued',
           conclusion: undefined,
-          html_url: 'https://github.com/Zentik-notifier/frontend/actions/runs/18615540235/job/53079579758',
+          html_url:
+            'https://github.com/Zentik-notifier/frontend/actions/runs/18615540235/job/53079579758',
           created_at: '2025-10-18T12:21:31Z',
           started_at: '2025-10-18T12:21:31Z',
           completed_at: undefined,
@@ -524,7 +530,8 @@ describe('GitHubParser', () => {
           head_branch: 'main',
           status: 'in_progress',
           conclusion: undefined,
-          html_url: 'https://github.com/Zentik-notifier/frontend/actions/runs/18615540235/job/53079579758',
+          html_url:
+            'https://github.com/Zentik-notifier/frontend/actions/runs/18615540235/job/53079579758',
           created_at: '2025-10-18T12:21:31Z',
           started_at: '2025-10-18T12:21:33Z',
           completed_at: undefined,
@@ -565,7 +572,8 @@ describe('GitHubParser', () => {
           head_branch: 'main',
           status: 'completed',
           conclusion: 'success',
-          html_url: 'https://github.com/Zentik-notifier/frontend/actions/runs/18615540235/job/53079579758',
+          html_url:
+            'https://github.com/Zentik-notifier/frontend/actions/runs/18615540235/job/53079579758',
           created_at: '2025-10-18T12:21:31Z',
           started_at: '2025-10-18T12:21:33Z',
           completed_at: '2025-10-18T12:22:17Z',
@@ -616,7 +624,8 @@ describe('GitHubParser', () => {
           head_branch: 'main',
           status: 'completed',
           conclusion: 'failure',
-          html_url: 'https://github.com/Zentik-notifier/frontend/actions/runs/18615540235/job/53079579758',
+          html_url:
+            'https://github.com/Zentik-notifier/frontend/actions/runs/18615540235/job/53079579758',
           created_at: '2025-10-18T12:21:31Z',
           started_at: '2025-10-18T12:21:33Z',
           completed_at: '2025-10-18T12:22:17Z',
@@ -692,66 +701,140 @@ describe('GitHubParser', () => {
   describe('Special Filters - ALL_SUCCESS and ALL_FAILURE', () => {
     it('should filter only success events with ALL_SUCCESS', async () => {
       // Mock usersService to return ALL_SUCCESS filter
-      mockUsersService.getUserSetting.mockResolvedValue({ valueText: 'ALL_SUCCESS' } as any);
+      mockUsersService.getUserSetting.mockResolvedValue({
+        valueText: 'ALL_SUCCESS',
+      } as any);
 
       // Success event - workflow job success
       const successPayload = {
-        repository: { name: 'test-repo', full_name: 'owner/test-repo', html_url: 'https://github.com/owner/test-repo', owner: { login: 'owner' } },
+        repository: {
+          name: 'test-repo',
+          full_name: 'owner/test-repo',
+          html_url: 'https://github.com/owner/test-repo',
+          owner: { login: 'owner' },
+        },
         sender: { login: 'sender' },
-        workflow_job: { conclusion: 'success', name: 'test-job', workflow_name: 'test-workflow', head_branch: 'main', status: 'completed' }
+        workflow_job: {
+          conclusion: 'success',
+          name: 'test-job',
+          workflow_name: 'test-workflow',
+          head_branch: 'main',
+          status: 'completed',
+        },
       };
 
       // Failure event - workflow job failure
       const failurePayload = {
-        repository: { name: 'test-repo', full_name: 'owner/test-repo', html_url: 'https://github.com/owner/test-repo', owner: { login: 'owner' } },
+        repository: {
+          name: 'test-repo',
+          full_name: 'owner/test-repo',
+          html_url: 'https://github.com/owner/test-repo',
+          owner: { login: 'owner' },
+        },
         sender: { login: 'sender' },
-        workflow_job: { conclusion: 'failure', name: 'test-job', workflow_name: 'test-workflow', head_branch: 'main', status: 'completed' }
+        workflow_job: {
+          conclusion: 'failure',
+          name: 'test-job',
+          workflow_name: 'test-workflow',
+          head_branch: 'main',
+          status: 'completed',
+        },
       };
 
-      expect(await parser.validate(successPayload, { userId: 'test-user' })).toBe(true);
-      expect(await parser.validate(failurePayload, { userId: 'test-user' })).toBe(false);
+      expect(
+        await parser.validate(successPayload, { userId: 'test-user' }),
+      ).toBe(true);
+      expect(
+        await parser.validate(failurePayload, { userId: 'test-user' }),
+      ).toBe(false);
     });
 
     it('should filter only failure events with ALL_FAILURE', async () => {
       // Mock usersService to return ALL_FAILURE filter
-      mockUsersService.getUserSetting.mockResolvedValue({ valueText: 'ALL_FAILURE' } as any);
+      mockUsersService.getUserSetting.mockResolvedValue({
+        valueText: 'ALL_FAILURE',
+      } as any);
 
       // Success event - workflow job success
       const successPayload = {
-        repository: { name: 'test-repo', full_name: 'owner/test-repo', html_url: 'https://github.com/owner/test-repo', owner: { login: 'owner' } },
+        repository: {
+          name: 'test-repo',
+          full_name: 'owner/test-repo',
+          html_url: 'https://github.com/owner/test-repo',
+          owner: { login: 'owner' },
+        },
         sender: { login: 'sender' },
-        workflow_job: { conclusion: 'success', name: 'test-job', workflow_name: 'test-workflow', head_branch: 'main', status: 'completed' }
+        workflow_job: {
+          conclusion: 'success',
+          name: 'test-job',
+          workflow_name: 'test-workflow',
+          head_branch: 'main',
+          status: 'completed',
+        },
       };
 
       // Failure event - workflow job failure
       const failurePayload = {
-        repository: { name: 'test-repo', full_name: 'owner/test-repo', html_url: 'https://github.com/owner/test-repo', owner: { login: 'owner' } },
+        repository: {
+          name: 'test-repo',
+          full_name: 'owner/test-repo',
+          html_url: 'https://github.com/owner/test-repo',
+          owner: { login: 'owner' },
+        },
         sender: { login: 'sender' },
-        workflow_job: { conclusion: 'failure', name: 'test-job', workflow_name: 'test-workflow', head_branch: 'main', status: 'completed' }
+        workflow_job: {
+          conclusion: 'failure',
+          name: 'test-job',
+          workflow_name: 'test-workflow',
+          head_branch: 'main',
+          status: 'completed',
+        },
       };
 
-      expect(await parser.validate(successPayload, { userId: 'test-user' })).toBe(false);
-      expect(await parser.validate(failurePayload, { userId: 'test-user' })).toBe(true);
+      expect(
+        await parser.validate(successPayload, { userId: 'test-user' }),
+      ).toBe(false);
+      expect(
+        await parser.validate(failurePayload, { userId: 'test-user' }),
+      ).toBe(true);
     });
 
     it('should handle case-insensitive special filters', async () => {
       // Mock usersService to return all_success (lowercase)
-      mockUsersService.getUserSetting.mockResolvedValue({ valueText: 'all_success' } as any);
+      mockUsersService.getUserSetting.mockResolvedValue({
+        valueText: 'all_success',
+      } as any);
 
       // Success event - PR merged
       const successPayload = {
-        repository: { name: 'test-repo', full_name: 'owner/test-repo', html_url: 'https://github.com/owner/test-repo', owner: { login: 'owner' } },
+        repository: {
+          name: 'test-repo',
+          full_name: 'owner/test-repo',
+          html_url: 'https://github.com/owner/test-repo',
+          owner: { login: 'owner' },
+        },
         sender: { login: 'sender' },
         action: 'closed',
-        pull_request: { number: 1, title: 'Test PR', state: 'closed', html_url: 'https://github.com/owner/test-repo/pull/1', user: { login: 'author' }, merged: true }
+        pull_request: {
+          number: 1,
+          title: 'Test PR',
+          state: 'closed',
+          html_url: 'https://github.com/owner/test-repo/pull/1',
+          user: { login: 'author' },
+          merged: true,
+        },
       };
 
-      expect(await parser.validate(successPayload, { userId: 'test-user' })).toBe(true);
+      expect(
+        await parser.validate(successPayload, { userId: 'test-user' }),
+      ).toBe(true);
     });
 
     it('should reject in_progress workflow_run with ALL_SUCCESS,ALL_FAILURE filter', async () => {
       // Mock usersService to return ALL_SUCCESS,ALL_FAILURE filter (comma-separated)
-      mockUsersService.getUserSetting.mockResolvedValue({ valueText: 'ALL_SUCCESS,ALL_FAILURE' } as any);
+      mockUsersService.getUserSetting.mockResolvedValue({
+        valueText: 'ALL_SUCCESS,ALL_FAILURE',
+      } as any);
 
       // In-progress workflow run - conclusion is null, not success or failure
       const inProgressPayload = {
@@ -763,7 +846,8 @@ describe('GitHubParser', () => {
           head_sha: '57bcf586e0ed953029c1b3d1fc0dd83463db6556',
           status: 'in_progress',
           conclusion: null,
-          html_url: 'https://github.com/Zentik-notifier/zentik-notifier/actions/runs/18661501364',
+          html_url:
+            'https://github.com/Zentik-notifier/zentik-notifier/actions/runs/18661501364',
         },
         workflow: {
           id: 197338816,
@@ -775,18 +859,22 @@ describe('GitHubParser', () => {
           name: 'zentik-notifier',
           full_name: 'Zentik-notifier/zentik-notifier',
           html_url: 'https://github.com/Zentik-notifier/zentik-notifier',
-          owner: { login: 'Zentik-notifier' }
+          owner: { login: 'Zentik-notifier' },
         },
-        sender: { login: 'apocaliss92' }
+        sender: { login: 'apocaliss92' },
       };
 
       // Should reject because it's neither success nor failure
-      expect(await parser.validate(inProgressPayload, { userId: 'test-user' })).toBe(false);
+      expect(
+        await parser.validate(inProgressPayload, { userId: 'test-user' }),
+      ).toBe(false);
     });
 
     it('should accept completed workflow_run with success when using ALL_SUCCESS,ALL_FAILURE filter', async () => {
       // Mock usersService to return ALL_SUCCESS,ALL_FAILURE filter
-      mockUsersService.getUserSetting.mockResolvedValue({ valueText: 'ALL_SUCCESS,ALL_FAILURE' } as any);
+      mockUsersService.getUserSetting.mockResolvedValue({
+        valueText: 'ALL_SUCCESS,ALL_FAILURE',
+      } as any);
 
       // Completed workflow run with success
       const successPayload = {
@@ -797,24 +885,29 @@ describe('GitHubParser', () => {
           head_branch: 'main',
           status: 'completed',
           conclusion: 'success',
-          html_url: 'https://github.com/Zentik-notifier/backend/actions/runs/18656036342',
+          html_url:
+            'https://github.com/Zentik-notifier/backend/actions/runs/18656036342',
         },
         repository: {
           name: 'backend',
           full_name: 'Zentik-notifier/backend',
           html_url: 'https://github.com/Zentik-notifier/backend',
-          owner: { login: 'Zentik-notifier' }
+          owner: { login: 'Zentik-notifier' },
         },
-        sender: { login: 'apocaliss92' }
+        sender: { login: 'apocaliss92' },
       };
 
       // Should accept because it's a success
-      expect(await parser.validate(successPayload, { userId: 'test-user' })).toBe(true);
+      expect(
+        await parser.validate(successPayload, { userId: 'test-user' }),
+      ).toBe(true);
     });
 
     it('should accept completed workflow_run with failure when using ALL_SUCCESS,ALL_FAILURE filter', async () => {
       // Mock usersService to return ALL_SUCCESS,ALL_FAILURE filter
-      mockUsersService.getUserSetting.mockResolvedValue({ valueText: 'ALL_SUCCESS,ALL_FAILURE' } as any);
+      mockUsersService.getUserSetting.mockResolvedValue({
+        valueText: 'ALL_SUCCESS,ALL_FAILURE',
+      } as any);
 
       // Completed workflow run with failure
       const failurePayload = {
@@ -825,19 +918,22 @@ describe('GitHubParser', () => {
           head_branch: 'main',
           status: 'completed',
           conclusion: 'failure',
-          html_url: 'https://github.com/Zentik-notifier/backend/actions/runs/18656036343',
+          html_url:
+            'https://github.com/Zentik-notifier/backend/actions/runs/18656036343',
         },
         repository: {
           name: 'backend',
           full_name: 'Zentik-notifier/backend',
           html_url: 'https://github.com/Zentik-notifier/backend',
-          owner: { login: 'Zentik-notifier' }
+          owner: { login: 'Zentik-notifier' },
         },
-        sender: { login: 'apocaliss92' }
+        sender: { login: 'apocaliss92' },
       };
 
       // Should accept because it's a failure
-      expect(await parser.validate(failurePayload, { userId: 'test-user' })).toBe(true);
+      expect(
+        await parser.validate(failurePayload, { userId: 'test-user' }),
+      ).toBe(true);
     });
   });
 

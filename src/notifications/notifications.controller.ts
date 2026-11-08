@@ -12,7 +12,7 @@ import {
   Patch,
   Post,
   UseGuards,
-  UseInterceptors
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -47,7 +47,10 @@ import {
   ExternalNotifyResponseDto,
   IosDeliveryStrategy,
 } from './dto/external-notify.dto';
-import { PostponeNotificationDto, PostponeResponseDto } from './dto/postpone-notification.dto';
+import {
+  PostponeNotificationDto,
+  PostponeResponseDto,
+} from './dto/postpone-notification.dto';
 import {
   BatchDeleteWatchDto,
   BatchDeleteWatchResponseDto,
@@ -71,7 +74,7 @@ export class NotificationsController {
     private readonly subscriptionService: GraphQLSubscriptionService,
     private readonly systemAccessTokenService: SystemAccessTokenService,
     private readonly eventsTrackingService: EventTrackingService,
-  ) { }
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Get all notifications for the authenticated user' })
@@ -372,13 +375,15 @@ export class NotificationsController {
         sentWith: {
           type: 'string',
           nullable: true,
-          description: 'For iOS, which delivery strategy was effectively used to talk to APNs',
+          description:
+            'For iOS, which delivery strategy was effectively used to talk to APNs',
           enum: Object.values(IosDeliveryStrategy),
         },
         availableMethods: {
           type: 'array',
           nullable: true,
-          description: 'For iOS, which delivery strategies were made available by the caller payload',
+          description:
+            'For iOS, which delivery strategies were made available by the caller payload',
           items: {
             type: 'string',
             enum: Object.values(IosDeliveryStrategy),
@@ -408,21 +413,18 @@ export class NotificationsController {
       if (sat && result.success) {
         await this.systemAccessTokenService.incrementCalls(sat.id);
         try {
-          await this.eventsTrackingService.trackPushPassthrough(
-            sat.id,
-            result,
-          );
-        } catch { }
+          await this.eventsTrackingService.trackPushPassthrough(sat.id, result);
+        } catch {}
       } else if (sat && !result.success) {
         try {
           await this.systemAccessTokenService.incrementFailedCalls(sat.id);
-        } catch { }
+        } catch {}
         try {
           await this.eventsTrackingService.trackPushPassthroughFailed(
             sat.id,
             result,
           );
-        } catch { }
+        } catch {}
       }
 
       return result;
@@ -435,13 +437,13 @@ export class NotificationsController {
       if (sat) {
         try {
           await this.systemAccessTokenService.incrementFailedCalls(sat.id);
-        } catch { }
+        } catch {}
         try {
           await this.eventsTrackingService.trackPushPassthroughFailed(
             sat.id,
             body && body.platform ? { platform: body.platform } : undefined,
           );
-        } catch { }
+        } catch {}
       }
 
       throw error;
@@ -497,10 +499,7 @@ export class NotificationsController {
     status: 404,
     description: 'Postpone not found',
   })
-  async cancelPostpone(
-    @Param('id') id: string,
-    @GetUser('id') userId: string,
-  ) {
+  async cancelPostpone(@Param('id') id: string, @GetUser('id') userId: string) {
     return this.postponeService.cancelPostpone(id, userId);
   }
 
@@ -516,7 +515,10 @@ export class NotificationsController {
   @ApiResponse({ status: 404, description: 'Notification not found' })
   @UseGuards(ScopesGuard)
   @RequireScopes([AccessTokenScope.WATCH])
-  async markAsReadWatch(@Param('id') id: string, @GetUser('id') userId: string) {
+  async markAsReadWatch(
+    @Param('id') id: string,
+    @GetUser('id') userId: string,
+  ) {
     const start = Date.now();
     this.logger.log(`[WatchAPI] markAsRead start id=${id} userId=${userId}`);
     let notification: Notification;
@@ -688,7 +690,9 @@ export class NotificationsController {
   }
 
   @Patch('watch/batch/read')
-  @ApiOperation({ summary: 'Mark multiple notifications as read in batch (Watch)' })
+  @ApiOperation({
+    summary: 'Mark multiple notifications as read in batch (Watch)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Notifications marked as read',
@@ -744,7 +748,9 @@ export class NotificationsController {
   }
 
   @Patch('watch/batch/unread')
-  @ApiOperation({ summary: 'Mark multiple notifications as unread in batch (Watch)' })
+  @ApiOperation({
+    summary: 'Mark multiple notifications as unread in batch (Watch)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Notifications marked as unread',
@@ -800,7 +806,9 @@ export class NotificationsController {
   }
 
   @Post('watch/postpone')
-  @ApiOperation({ summary: 'Postpone a notification to be resent later (Watch)' })
+  @ApiOperation({
+    summary: 'Postpone a notification to be resent later (Watch)',
+  })
   @ApiResponse({
     status: 201,
     description: 'Notification postponed successfully',

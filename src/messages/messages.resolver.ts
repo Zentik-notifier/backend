@@ -1,5 +1,12 @@
 import { Injectable, UnauthorizedException, UseGuards } from '@nestjs/common';
-import { Args, Int, Mutation, Query, Resolver, Subscription } from '@nestjs/graphql';
+import {
+  Args,
+  Int,
+  Mutation,
+  Query,
+  Resolver,
+  Subscription,
+} from '@nestjs/graphql';
 import { RequireMessageBucketCreation } from '../auth/decorators/require-scopes.decorator';
 import { MagicCodeGuard } from '../auth/guards/magic-code.guard';
 import { ScopesGuard } from '../auth/guards/scopes.guard';
@@ -47,7 +54,8 @@ export class MessagesResolver {
   }
 
   @Query(() => [Message], {
-    description: 'Messages with scheduled send in the future (user must have write on bucket).',
+    description:
+      'Messages with scheduled send in the future (user must have write on bucket).',
   })
   async scheduledMessagesForCurrentUser(
     @CurrentUser('id') userId: string | undefined,
@@ -67,14 +75,16 @@ export class MessagesResolver {
   }
 
   @Mutation(() => Boolean, {
-    description: 'Delete a message (user must have write on bucket). Returns true if deleted.',
+    description:
+      'Delete a message (user must have write on bucket). Returns true if deleted.',
   })
   async deleteMessage(
     @Args('id') id: string,
     @CurrentUser('id') userId: string | undefined,
   ): Promise<boolean> {
     if (!userId) throw new UnauthorizedException('Unauthorized');
-    const { message, affectedUserIds } = await this.messagesService.deleteMessage(id, userId);
+    const { message, affectedUserIds } =
+      await this.messagesService.deleteMessage(id, userId);
     if (message) {
       for (const uid of affectedUserIds) {
         await this.subscriptionService.publishMessageDeleted(message.id, uid);
@@ -118,7 +128,8 @@ export class MessagesResolver {
   }
 
   @Subscription(() => String, {
-    description: 'Emitted when a message the current user had a notification for is deleted.',
+    description:
+      'Emitted when a message the current user had a notification for is deleted.',
     filter: (payload, _variables, context) => {
       const userId = context?.req?.user?.id;
       return !!userId && payload.userId === userId;
@@ -136,6 +147,9 @@ export class MessagesResolver {
     @CurrentUser('id') userId: string | undefined,
   ): Promise<number> {
     if (!userId) throw new UnauthorizedException('Unauthorized');
-    return this.reminderService.cancelRemindersByMessageAndUser(messageId, userId);
+    return this.reminderService.cancelRemindersByMessageAndUser(
+      messageId,
+      userId,
+    );
   }
 }

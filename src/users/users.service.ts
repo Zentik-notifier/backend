@@ -45,7 +45,7 @@ export class UsersService {
     @InjectRepository(AdminSubscription)
     private readonly adminSubscriptionRepository: Repository<AdminSubscription>,
     private readonly eventTrackingService: EventTrackingService,
-  ) { }
+  ) {}
 
   async findOne(userId: string): Promise<User> {
     const user = await this.usersRepository.findOne({
@@ -179,12 +179,12 @@ export class UsersService {
         return {
           ...rest,
           privateKey: privateKeyNew,
-        }
+        };
       } else if (isWeb) {
         return {
           ...rest,
           publicKey: publicKeyNew,
-        }
+        };
       } else {
         return device;
       }
@@ -223,12 +223,12 @@ export class UsersService {
         ...rest,
         privateKey: privateKeyNew,
         publicKey: null,
-      }
+      };
     } else if (isWeb) {
       return {
         ...rest,
         publicKey: publicKeyNew,
-      }
+      };
     } else {
       return saved;
     }
@@ -497,7 +497,9 @@ export class UsersService {
     const settings = await this.userSettingsRepository.find({
       where: [
         // Device-specific settings
-        ...(deviceId ? [{ userId, deviceId, configType: In(configTypes) as any }] : []),
+        ...(deviceId
+          ? [{ userId, deviceId, configType: In(configTypes) as any }]
+          : []),
         // User-level settings (fallback)
         { userId, deviceId: IsNull(), configType: In(configTypes) as any },
       ],

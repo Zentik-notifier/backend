@@ -11,7 +11,6 @@ import {
   SystemAccessTokenRequest,
   SystemAccessTokenRequestStatus,
 } from './system-access-token-request.entity';
-import { SystemAccessToken } from './system-access-token.entity';
 import { User } from '../entities/user.entity';
 import { SystemAccessTokenService } from './system-access-token.service';
 import {
@@ -39,7 +38,7 @@ export class SystemAccessTokenRequestService {
     private readonly localeService: LocaleService,
     private readonly configService: ConfigService,
     private readonly eventsService: EventsService,
-  ) { }
+  ) {}
 
   /**
    * Create a new system access token request
@@ -87,9 +86,7 @@ export class SystemAccessTokenRequestService {
     });
 
     if (!request) {
-      throw new NotFoundException(
-        `Request with ID ${requestId} not found`,
-      );
+      throw new NotFoundException(`Request with ID ${requestId} not found`);
     }
 
     if (request.status !== SystemAccessTokenRequestStatus.PENDING) {
@@ -157,9 +154,7 @@ export class SystemAccessTokenRequestService {
     });
 
     if (!request) {
-      throw new NotFoundException(
-        `Request with ID ${requestId} not found`,
-      );
+      throw new NotFoundException(`Request with ID ${requestId} not found`);
     }
 
     if (request.status !== SystemAccessTokenRequestStatus.PENDING) {
@@ -172,7 +167,8 @@ export class SystemAccessTokenRequestService {
 
     // Optionally store the decline reason in description
     if (dto?.reason) {
-      request.description = `${request.description || ''}\nDeclined: ${dto.reason}`.trim();
+      request.description =
+        `${request.description || ''}\nDeclined: ${dto.reason}`.trim();
     }
 
     await this.requestRepository.save(request);
@@ -245,11 +241,10 @@ export class SystemAccessTokenRequestService {
    * Build self-service URL for token requests
    */
   private buildSelfServiceUrl(tokenId?: string): string {
-    const frontendUrl = (
+    const frontendUrl =
       this.configService.get<string>('PUBLIC_UI_URL') ||
       this.configService.get<string>('PUBLIC_BACKEND_URL') ||
-      'https://notifier.zentik.app'
-    );
+      'https://notifier.zentik.app';
     const base = `${frontendUrl}/self-service/token-requests`;
     return tokenId ? `${base}?tokenId=${encodeURIComponent(tokenId)}` : base;
   }
@@ -274,7 +269,8 @@ export class SystemAccessTokenRequestService {
     }
 
     const locale: Locale = (request.user as any).locale || 'en-EN';
-    const tokenId = request.systemAccessTokenId || request.systemAccessToken?.id;
+    const tokenId =
+      request.systemAccessTokenId || request.systemAccessToken?.id;
     const selfServiceUrl = this.buildSelfServiceUrl(tokenId || undefined);
 
     const subject = this.localeService.getTranslatedText(

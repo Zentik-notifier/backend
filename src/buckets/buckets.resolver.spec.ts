@@ -418,10 +418,9 @@ describe('BucketsResolver', () => {
       );
 
       expect(result).toEqual(mockBucketPermissions);
-      expect(mockBucketsService.calculateBucketPermissions).toHaveBeenCalledWith(
-        mockBucket,
-        'user-1',
-      );
+      expect(
+        mockBucketsService.calculateBucketPermissions,
+      ).toHaveBeenCalledWith(mockBucket, 'user-1');
     });
 
     it('should call calculateBucketPermissions with correct parameters', async () => {
@@ -436,15 +435,11 @@ describe('BucketsResolver', () => {
         sharedCount: 0,
       });
 
-      await resolver.userPermissionsField(
-        differentBucket as Bucket,
-        'user-2',
-      );
+      await resolver.userPermissionsField(differentBucket as Bucket, 'user-2');
 
-      expect(mockBucketsService.calculateBucketPermissions).toHaveBeenCalledWith(
-        differentBucket,
-        'user-2',
-      );
+      expect(
+        mockBucketsService.calculateBucketPermissions,
+      ).toHaveBeenCalledWith(differentBucket, 'user-2');
     });
   });
 });

@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsHexColor, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsHexColor,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 export class GenerateBucketIconDto {
   @ApiProperty({
@@ -30,4 +37,3 @@ export class GenerateBucketIconDto {
   @IsBoolean()
   includeInitials?: boolean;
 }
-

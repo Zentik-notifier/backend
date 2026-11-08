@@ -13,9 +13,7 @@ import { AccessTokenService } from '../access-token.service';
 export class JwtOrAccessTokenGuard implements CanActivate {
   private readonly logger = new Logger(JwtOrAccessTokenGuard.name);
 
-  constructor(
-    private readonly accessTokenService: AccessTokenService,
-  ) {}
+  constructor(private readonly accessTokenService: AccessTokenService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = this.getRequest(context);
@@ -31,7 +29,7 @@ export class JwtOrAccessTokenGuard implements CanActivate {
     }
     // Fallback to query parameter
     else if (queryToken && typeof queryToken === 'string') {
-      token = queryToken as string;
+      token = queryToken;
     } else if (cookieHeader) {
       // Try to parse cookies manually (avoid dependency on cookie-parser)
       const cookies: Record<string, string> = {};
@@ -105,9 +103,6 @@ export class JwtOrAccessTokenGuard implements CanActivate {
       jwtGuard.getRequest = () => request;
 
       const result = await jwtGuard.canActivate(context);
-
-      if (result) {
-      }
 
       return result as boolean;
     } catch (error) {

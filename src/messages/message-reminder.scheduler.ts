@@ -22,14 +22,16 @@ export class MessageReminderScheduler {
   @Cron('*/1 * * * *')
   async handleReminders() {
     try {
-      const scheduledResult = await this.messagesService.processScheduledSends();
+      const scheduledResult =
+        await this.messagesService.processScheduledSends();
       if (scheduledResult.processed > 0 || scheduledResult.failed > 0) {
         this.logger.log(
           `Scheduled sends: ${scheduledResult.processed} processed, ${scheduledResult.failed} failed`,
         );
       }
 
-      const notifications = await this.reminderService.getUnreadNotificationsToRemind();
+      const notifications =
+        await this.reminderService.getUnreadNotificationsToRemind();
 
       if (notifications.length === 0) {
         // Still process to update counters and remove max-reached reminders
@@ -47,11 +49,12 @@ export class MessageReminderScheduler {
       // Resend each unread notification with reminder prefix
       for (const notification of notifications) {
         try {
-          const result = await this.pushOrchestrator.resendNotificationAsReminder(
-            notification,
-            notification.userId,
-          );
-          
+          const result =
+            await this.pushOrchestrator.resendNotificationAsReminder(
+              notification,
+              notification.userId,
+            );
+
           if (result.success) {
             succeeded++;
           } else {
@@ -72,7 +75,7 @@ export class MessageReminderScheduler {
 
       // Update reminder counters and schedule next reminders
       const result = await this.reminderService.processReadyReminders();
-      
+
       if (result.processed > 0) {
         this.logger.log(
           `Reminder processing completed: ${result.processed} processed, ${result.succeeded} succeeded, ${result.failed} failed, ${result.maxReached} max reached`,

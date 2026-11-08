@@ -59,10 +59,11 @@ export class BucketsResolver {
 
     // Fallback to loading userBucket if not pre-loaded
     try {
-      const userBucket = await this.bucketsService.findUserBucketByBucketAndUser(
-        bucket.id,
-        userId,
-      );
+      const userBucket =
+        await this.bucketsService.findUserBucketByBucketAndUser(
+          bucket.id,
+          userId,
+        );
       if (userBucket?.customName) {
         return userBucket.customName;
       }

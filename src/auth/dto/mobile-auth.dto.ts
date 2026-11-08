@@ -12,7 +12,10 @@ export class MobileAppleAuthDto {
 
   @IsString()
   @IsNotEmpty()
-  @ApiProperty({ description: 'Opaque Apple payload (stringified JSON)', required: true })
+  @ApiProperty({
+    description: 'Opaque Apple payload (stringified JSON)',
+    required: true,
+  })
   @Field(() => String)
   payload: string;
 
@@ -25,7 +28,10 @@ export class MobileAppleAuthDto {
 
   @IsOptional()
   @IsString()
-  @ApiProperty({ required: false, description: 'Device platform (IOS/ANDROID/WEB)' })
+  @ApiProperty({
+    required: false,
+    description: 'Device platform (IOS/ANDROID/WEB)',
+  })
   @Field(() => String, { nullable: true })
   platform?: string;
 
@@ -41,5 +47,3 @@ export class MobileAppleAuthDto {
   @Field(() => String, { nullable: true })
   browser?: string;
 }
-
-

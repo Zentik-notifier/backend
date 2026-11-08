@@ -34,17 +34,19 @@ describe('IOSPushService', () => {
 
   const mockLocaleService = {
     getLocale: jest.fn().mockReturnValue('en'),
-    getTranslatedText: jest.fn().mockImplementation((locale: string, key: string) => {
-      // Return a simple translation based on key
-      const translations: Record<string, string> = {
-        'notifications.actions.delete': 'Delete',
-        'notifications.actions.markAsRead': 'Mark as Read',
-        'notifications.actions.openNotification': 'Open',
-        'notifications.actions.snooze': 'Snooze',
-        'notifications.actions.postpone': 'Postpone',
-      };
-      return translations[key] || key;
-    }),
+    getTranslatedText: jest
+      .fn()
+      .mockImplementation((locale: string, key: string) => {
+        // Return a simple translation based on key
+        const translations: Record<string, string> = {
+          'notifications.actions.delete': 'Delete',
+          'notifications.actions.markAsRead': 'Mark as Read',
+          'notifications.actions.openNotification': 'Open',
+          'notifications.actions.snooze': 'Snooze',
+          'notifications.actions.postpone': 'Postpone',
+        };
+        return translations[key] || key;
+      }),
   };
 
   beforeEach(async () => {
@@ -200,9 +202,7 @@ describe('IOSPushService', () => {
           deviceData,
           payload,
         } as any),
-      ).rejects.toThrow(
-        'APNs provider not initialized',
-      );
+      ).rejects.toThrow('APNs provider not initialized');
     });
 
     it('should handle provider send throwing error', async () => {
@@ -366,8 +366,8 @@ describe('IOSPushService', () => {
         y: expect.any(Number), // deliveryType abbreviated (public field)
       });
 
-        expect(result.payloadSizeKB).toBeDefined();
-        expect(result.payloadSizeKB).toBeGreaterThan(0);
+      expect(result.payloadSizeKB).toBeDefined();
+      expect(result.payloadSizeKB).toBeGreaterThan(0);
 
       // Verify that bucket fields are NOT in payload (only bucketId in root, not encrypted)
       expect(result.payload.e).toBeDefined();
@@ -415,8 +415,8 @@ describe('IOSPushService', () => {
         stl: 'Test Subtitle', // subtitle abbreviated (sensitive field in root for non-encrypted)
       });
 
-        expect(result.payloadSizeKB).toBeDefined();
-        expect(result.payloadSizeKB).toBeGreaterThan(0);
+      expect(result.payloadSizeKB).toBeDefined();
+      expect(result.payloadSizeKB).toBeGreaterThan(0);
 
       // Verify bucket fields are NOT in payload (optimized - only bucketId)
       expect(result.payload.bucketName).toBeUndefined(); // Removed from payload
@@ -626,9 +626,7 @@ describe('IOSPushService', () => {
 
       // Verify that public actions don't include NAVIGATE or BACKGROUND_CALL
       const publicActions = result.payload.a || [];
-      const hasNavigate = publicActions.some(
-        (action: any) => action.t === 4,
-      );
+      const hasNavigate = publicActions.some((action: any) => action.t === 4);
       const hasBackgroundCall = publicActions.some(
         (action: any) => action.t === 5,
       );

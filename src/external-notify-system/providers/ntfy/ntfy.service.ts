@@ -39,7 +39,8 @@ export class NtfyService {
       ...this.buildAuthHeaders(auth ?? {}),
     };
     if (payload.title) headers['X-Title'] = payload.title;
-    if (payload.priority != null) headers['X-Priority'] = payload.priority.toString();
+    if (payload.priority != null)
+      headers['X-Priority'] = payload.priority.toString();
     if (payload.tags?.length) headers['X-Tags'] = payload.tags.join(',');
     if (payload.click) headers['X-Click'] = payload.click;
     if (payload.icon) headers['X-Icon'] = payload.icon;
@@ -61,10 +62,14 @@ export class NtfyService {
       }
       const data = (await res.json()) as { id?: string; time?: number };
       if (data?.id != null && data?.time != null) {
-        this.logger.debug(`NTFY publish response id=${data.id} time=${data.time}`);
+        this.logger.debug(
+          `NTFY publish response id=${data.id} time=${data.time}`,
+        );
         return { id: data.id, time: data.time };
       }
-      this.logger.warn(`NTFY publish response missing id/time: ${JSON.stringify(data)}`);
+      this.logger.warn(
+        `NTFY publish response missing id/time: ${JSON.stringify(data)}`,
+      );
       return null;
     } catch (err: any) {
       this.logger.error(`NTFY publish error for ${url}: ${err?.message}`);

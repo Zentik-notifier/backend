@@ -52,7 +52,11 @@ export class AccessTokenResolver {
     @Args('bucketId') bucketId: string,
     @Args('name') name: string,
   ): Promise<AccessTokenResponseDto> {
-    return this.accessTokenService.createAccessTokenForBucket(userId, bucketId, name);
+    return this.accessTokenService.createAccessTokenForBucket(
+      userId,
+      bucketId,
+      name,
+    );
   }
 
   @Mutation(() => AccessTokenListDto)
@@ -61,7 +65,11 @@ export class AccessTokenResolver {
     @Args('tokenId') tokenId: string,
     @Args('input') updateDto: UpdateAccessTokenDto,
   ): Promise<AccessTokenListDto> {
-    return this.accessTokenService.updateAccessToken(userId, tokenId, updateDto);
+    return this.accessTokenService.updateAccessToken(
+      userId,
+      tokenId,
+      updateDto,
+    );
   }
 
   @Mutation(() => Boolean)
@@ -94,9 +102,7 @@ export class AccessTokenResolver {
   }
 
   @Mutation(() => Boolean)
-  async deleteWatchToken(
-    @CurrentUser('id') userId: string,
-  ): Promise<boolean> {
+  async deleteWatchToken(@CurrentUser('id') userId: string): Promise<boolean> {
     return this.accessTokenService.deleteWatchToken(userId);
   }
 }

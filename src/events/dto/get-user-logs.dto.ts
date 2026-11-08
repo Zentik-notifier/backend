@@ -85,5 +85,3 @@ export class PaginatedUserLogs {
   @ApiProperty()
   totalPages: number;
 }
-
-

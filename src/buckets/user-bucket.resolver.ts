@@ -1,5 +1,11 @@
 import { UseGuards } from '@nestjs/common';
-import { Resolver, ResolveField, Parent, Mutation, Args } from '@nestjs/graphql';
+import {
+  Resolver,
+  ResolveField,
+  Parent,
+  Mutation,
+  Args,
+} from '@nestjs/graphql';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserBucket } from '../entities/user-bucket.entity';
@@ -31,7 +37,7 @@ export class UserBucketResolver {
     const bucket = await this.bucketsRepository.findOne({
       where: { id: userBucket.bucketId },
     });
-    
+
     // If customName is set, override the bucket name
     if (bucket && userBucket.customName) {
       return {
@@ -39,17 +45,22 @@ export class UserBucketResolver {
         name: userBucket.customName,
       };
     }
-    
+
     return bucket;
   }
 
   @Mutation(() => UserBucket)
   async updateUserBucketCustomName(
     @Args('bucketId') bucketId: string,
-    @Args('customName', { type: () => String, nullable: true }) customName: string | null,
+    @Args('customName', { type: () => String, nullable: true })
+    customName: string | null,
     @CurrentUser('id') userId: string,
   ): Promise<UserBucket> {
-    return this.bucketsService.updateUserBucketCustomName(userId, bucketId, customName);
+    return this.bucketsService.updateUserBucketCustomName(
+      userId,
+      bucketId,
+      customName,
+    );
   }
 
   @Mutation(() => UserBucket)

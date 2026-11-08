@@ -19,7 +19,8 @@ export enum ExternalNotifySystemType {
 
 registerEnumType(ExternalNotifySystemType, {
   name: 'ExternalNotifySystemType',
-  description: 'Type of external notification system (each has its own publish/subscribe implementation)',
+  description:
+    'Type of external notification system (each has its own publish/subscribe implementation)',
 });
 
 @ObjectType()
@@ -41,7 +42,9 @@ export class ExternalNotifySystem {
   type: ExternalNotifySystemType;
 
   @Field()
-  @ApiProperty({ description: 'User-defined name for this system (e.g. "NTFY Casa")' })
+  @ApiProperty({
+    description: 'User-defined name for this system (e.g. "NTFY Casa")',
+  })
   @Column()
   name: string;
 

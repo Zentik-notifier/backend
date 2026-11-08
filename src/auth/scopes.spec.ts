@@ -2,7 +2,7 @@ import {
   AccessTokenScope,
   canCreateMessageInBucket,
   createMessageBucketScope,
-  isValidScope
+  isValidScope,
 } from './dto/auth.dto';
 
 describe('Access Token Scopes', () => {
@@ -26,7 +26,9 @@ describe('Access Token Scopes', () => {
         // Try different bucket IDs
         expect(canCreateMessageInBucket(tokenScopes, 'bucket-456')).toBe(false);
         expect(canCreateMessageInBucket(tokenScopes, 'bucket-789')).toBe(false);
-        expect(canCreateMessageInBucket(tokenScopes, 'prod-bucket')).toBe(false);
+        expect(canCreateMessageInBucket(tokenScopes, 'prod-bucket')).toBe(
+          false,
+        );
       });
 
       it('should support multiple bucket scopes', () => {
@@ -53,7 +55,9 @@ describe('Access Token Scopes', () => {
         expect(canCreateMessageInBucket(tokenScopes, 'bucket-123')).toBe(true);
         expect(canCreateMessageInBucket(tokenScopes, 'bucket-456')).toBe(true);
         expect(canCreateMessageInBucket(tokenScopes, 'bucket-789')).toBe(true);
-        expect(canCreateMessageInBucket(tokenScopes, 'any-bucket-id')).toBe(true);
+        expect(canCreateMessageInBucket(tokenScopes, 'any-bucket-id')).toBe(
+          true,
+        );
       });
 
       it('should allow all operations with empty scopes', () => {
@@ -88,9 +92,15 @@ describe('Access Token Scopes', () => {
     });
 
     it('should create scoped token for different bucket IDs', () => {
-      expect(createMessageBucketScope('bucket-1')).toBe('message-bucket-creation:bucket-1');
-      expect(createMessageBucketScope('ci-bucket')).toBe('message-bucket-creation:ci-bucket');
-      expect(createMessageBucketScope('prod-bucket')).toBe('message-bucket-creation:prod-bucket');
+      expect(createMessageBucketScope('bucket-1')).toBe(
+        'message-bucket-creation:bucket-1',
+      );
+      expect(createMessageBucketScope('ci-bucket')).toBe(
+        'message-bucket-creation:ci-bucket',
+      );
+      expect(createMessageBucketScope('prod-bucket')).toBe(
+        'message-bucket-creation:prod-bucket',
+      );
     });
   });
 
@@ -107,7 +117,9 @@ describe('Access Token Scopes', () => {
       expect(isValidScope('messages')).toBe(false);
       expect(isValidScope('buckets')).toBe(false);
       expect(isValidScope('message-bucket-creation')).toBe(false); // Missing bucket ID
-      expect(isValidScope('message-bucket-creation:bucket-123:extra')).toBe(false); // Too many parts
+      expect(isValidScope('message-bucket-creation:bucket-123:extra')).toBe(
+        false,
+      ); // Too many parts
       expect(isValidScope('')).toBe(false);
     });
   });
@@ -154,7 +166,9 @@ describe('Access Token Scopes', () => {
       ];
 
       // Can send to staging and dev
-      expect(canCreateMessageInBucket(tokenScopes, 'staging-alerts')).toBe(true);
+      expect(canCreateMessageInBucket(tokenScopes, 'staging-alerts')).toBe(
+        true,
+      );
       expect(canCreateMessageInBucket(tokenScopes, 'dev-alerts')).toBe(true);
 
       // Cannot send to production
@@ -162,4 +176,3 @@ describe('Access Token Scopes', () => {
     });
   });
 });
-

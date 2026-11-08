@@ -113,7 +113,10 @@ export class AccessTokenService {
     }));
   }
 
-  async getAccessToken(userId: string, tokenId: string): Promise<AccessTokenListDto> {
+  async getAccessToken(
+    userId: string,
+    tokenId: string,
+  ): Promise<AccessTokenListDto> {
     const where = isUUID(tokenId)
       ? ({ id: tokenId, userId } as const)
       : ({ name: tokenId, userId } as const);
@@ -177,7 +180,7 @@ export class AccessTokenService {
     name: string,
   ): Promise<AccessTokenResponseDto> {
     const bucketScope = `message-bucket-creation:${bucketId}`;
-    
+
     return this.createAccessToken(userId, {
       name,
       scopes: [bucketScope],
@@ -201,17 +204,17 @@ export class AccessTokenService {
     }
 
     token.name = updateDto.name;
-    
+
     // Update expiration if provided
     if (updateDto.expiresAt !== undefined) {
       token.expiresAt = updateDto.expiresAt;
     }
-    
+
     // Update scopes if provided
     if (updateDto.scopes !== undefined) {
       token.scopes = updateDto.scopes;
     }
-    
+
     await this.accessTokenRepository.save(token);
 
     return {
@@ -220,7 +223,9 @@ export class AccessTokenService {
       expiresAt: token.expiresAt,
       createdAt: token.createdAt,
       lastUsed: token.lastUsed,
-      isExpired: token.expiresAt ? new Date(token.expiresAt) < new Date() : false,
+      isExpired: token.expiresAt
+        ? new Date(token.expiresAt) < new Date()
+        : false,
       scopes: token.scopes,
       token: token.token,
     };
@@ -274,8 +279,8 @@ export class AccessTokenService {
       where: { userId },
     });
 
-    const watchToken = existingTokens.find(
-      (token) => token.scopes?.includes('watch'),
+    const watchToken = existingTokens.find((token) =>
+      token.scopes?.includes('watch'),
     );
 
     // Delete existing Watch token if found
@@ -299,9 +304,7 @@ export class AccessTokenService {
       where: { userId },
     });
 
-    const watchToken = tokens.find(
-      (token) => token.scopes?.includes('watch'),
-    );
+    const watchToken = tokens.find((token) => token.scopes?.includes('watch'));
 
     if (!watchToken) {
       return null;
@@ -327,9 +330,7 @@ export class AccessTokenService {
       where: { userId },
     });
 
-    const watchToken = tokens.find(
-      (token) => token.scopes?.includes('watch'),
-    );
+    const watchToken = tokens.find((token) => token.scopes?.includes('watch'));
 
     if (!watchToken) {
       return false;

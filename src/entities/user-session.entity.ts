@@ -60,7 +60,12 @@ export class UserSession {
   userAgent?: string;
 
   @Field(() => OAuthProviderType, { nullable: true })
-  @Column({ type: 'enum', enum: OAuthProviderType, enumName: 'oauth_provider_type_enum', nullable: true })
+  @Column({
+    type: 'enum',
+    enum: OAuthProviderType,
+    enumName: 'oauth_provider_type_enum',
+    nullable: true,
+  })
   @ApiProperty({ description: 'OAuth provider used for login (enum)' })
   loginProvider?: OAuthProviderType | null;
 

@@ -26,7 +26,7 @@ export class EventsService {
   async createEvent(createEventDto: CreateEventDto): Promise<Event> {
     const event = this.eventsRepository.create(createEventDto);
     const savedEvent = await this.eventsRepository.save(event);
-    
+
     // Notifica tutti i callback registrati
     for (const callback of this.eventCreatedCallbacks) {
       try {
@@ -35,7 +35,7 @@ export class EventsService {
         this.logger.error('Error in event callback:', error);
       }
     }
-    
+
     return savedEvent;
   }
 

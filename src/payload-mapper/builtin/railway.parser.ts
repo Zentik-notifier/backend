@@ -48,7 +48,9 @@ export class RailwayParser implements IBuiltinParser {
   }
 
   async validate(payload: any, options?: ParserOptions): Promise<boolean> {
-    return new Promise(resolve => resolve(this.syncValidate(payload, options)));
+    return new Promise((resolve) =>
+      resolve(this.syncValidate(payload, options)),
+    );
   }
 
   private syncValidate(payload: any, options?: ParserOptions): boolean {
@@ -70,8 +72,11 @@ export class RailwayParser implements IBuiltinParser {
     return hasType && (hasLegacyProject || hasResourceProject);
   }
 
-  async parse(payload: any, options?: ParserOptions): Promise<CreateMessageDto> {
-    return new Promise(resolve => resolve(this.syncParse(payload, options)));
+  async parse(
+    payload: any,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
+    return new Promise((resolve) => resolve(this.syncParse(payload, options)));
   }
 
   private syncParse(payload: any, options?: ParserOptions): CreateMessageDto {
@@ -99,9 +104,7 @@ export class RailwayParser implements IBuiltinParser {
       undefined;
 
     const timestamp: string =
-      raw.timestamp ||
-      raw.time ||
-      new Date().toISOString();
+      raw.timestamp || raw.time || new Date().toISOString();
 
     const deploymentId: string | undefined =
       raw.deployment?.id ||
@@ -110,9 +113,7 @@ export class RailwayParser implements IBuiltinParser {
       undefined;
 
     const deploymentMeta: Record<string, any> | undefined =
-      raw.deployment?.meta ||
-      raw.details ||
-      undefined;
+      raw.deployment?.meta || raw.details || undefined;
 
     const deploymentCreator = raw.deployment?.creator;
 
@@ -192,7 +193,7 @@ export class RailwayParser implements IBuiltinParser {
     if (project.id) {
       const projectUrl = `https://railway.app/project/${project.id}`;
       body += `\n<a href="${projectUrl}">View Project</a>`;
-      
+
       if (service?.id) {
         const serviceUrl = `https://railway.app/project/${project.id}/service/${service.id}`;
         body += ` • <a href="${serviceUrl}">View Service</a>`;

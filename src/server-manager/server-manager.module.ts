@@ -28,7 +28,11 @@ import { FilesAdminService } from './files-admin.service';
       },
     }),
   ],
-  controllers: [ServerManagerController, CustomPrometheusController, FilesAdminController],
+  controllers: [
+    ServerManagerController,
+    CustomPrometheusController,
+    FilesAdminController,
+  ],
   providers: [
     ServerManagerService,
     ServerManagerResolver,
@@ -46,4 +50,4 @@ import { FilesAdminService } from './files-admin.service';
     FilesAdminService,
   ],
 })
-export class ServerManagerModule { }
+export class ServerManagerModule {}

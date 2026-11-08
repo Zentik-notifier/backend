@@ -160,7 +160,9 @@ export class ResourcePermissionsDto {
   @Field(() => Boolean, { description: 'User can delete this resource' })
   canDelete: boolean;
 
-  @Field(() => Boolean, { description: 'User can administer (share) this resource' })
+  @Field(() => Boolean, {
+    description: 'User can administer (share) this resource',
+  })
   canAdmin: boolean;
 
   @Field(() => Boolean, { description: 'User is the owner of this resource' })
@@ -169,6 +171,8 @@ export class ResourcePermissionsDto {
   @Field(() => Boolean, { description: 'Resource is shared with this user' })
   isSharedWithMe: boolean;
 
-  @Field(() => Int, { description: 'Number of users this resource is shared with' })
+  @Field(() => Int, {
+    description: 'Number of users this resource is shared with',
+  })
   sharedCount: number;
 }

@@ -6,7 +6,7 @@ import {
   ObjectType,
   Query,
   Resolver,
-  Subscription
+  Subscription,
 } from '@nestjs/graphql';
 import { isAfter, startOfDay, startOfMonth, startOfWeek } from 'date-fns';
 import { JwtOrAccessTokenGuard } from '../auth/guards/jwt-or-access-token.guard';
@@ -18,7 +18,10 @@ import { CurrentUser } from '../graphql/decorators/current-user.decorator';
 import { DeviceToken } from '../graphql/decorators/device-token.decorator';
 import { GraphQLSubscriptionService } from '../graphql/services/graphql-subscription.service';
 import { NotificationServiceInfo } from './dto';
-import { PostponeNotificationDto, PostponeResponseDto } from './dto/postpone-notification.dto';
+import {
+  PostponeNotificationDto,
+  PostponeResponseDto,
+} from './dto/postpone-notification.dto';
 import { NotificationPostponeService } from './notification-postpone.service';
 import { NotificationsService } from './notifications.service';
 
@@ -108,7 +111,7 @@ export class NotificationsResolver {
     private postponeService: NotificationPostponeService,
     private subscriptionService: GraphQLSubscriptionService,
     private eventsService: EventsService,
-  ) { }
+  ) {}
 
   @Query(() => [Notification])
   async notifications(
@@ -334,10 +337,11 @@ export class NotificationsResolver {
     @CurrentUser('id') userId: string,
   ): Promise<MassMarkResult> {
     // Use batch endpoint instead of marking one by one
-    const result = await this.notificationsService.markNotificationsAsUnreadBatch(
-      ids,
-      userId,
-    );
+    const result =
+      await this.notificationsService.markNotificationsAsUnreadBatch(
+        ids,
+        userId,
+      );
 
     // Publish subscription updates for all updated notifications
     for (const notification of result.notifications) {

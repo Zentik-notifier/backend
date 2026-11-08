@@ -23,7 +23,7 @@ export class SessionService {
   constructor(
     @InjectRepository(UserSession)
     private readonly sessionRepository: Repository<UserSession>,
-  ) { }
+  ) {}
 
   async createSession(
     userId: string,
@@ -90,7 +90,7 @@ export class SessionService {
   }
 
   async updateSessionActivity(tokenId: string): Promise<void> {
-    const result = await this.sessionRepository.update(
+    await this.sessionRepository.update(
       { tokenId, isActive: true },
       { lastActivity: new Date() },
     );
@@ -232,11 +232,18 @@ export class SessionService {
     });
   }
 
-  async setExchangeCode(sessionId: string, code: string, requestedAt: Date): Promise<void> {
-    await this.sessionRepository.update({ id: sessionId }, {
-      exchangeCode: code,
-      exchangeCodeRequestedAt: requestedAt,
-    });
+  async setExchangeCode(
+    sessionId: string,
+    code: string,
+    requestedAt: Date,
+  ): Promise<void> {
+    await this.sessionRepository.update(
+      { id: sessionId },
+      {
+        exchangeCode: code,
+        exchangeCodeRequestedAt: requestedAt,
+      },
+    );
   }
 
   async findSessionByExchangeCode(code: string): Promise<UserSession | null> {

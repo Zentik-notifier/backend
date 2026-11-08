@@ -45,12 +45,17 @@ export class SystemAccessToken {
   failedCalls: number;
 
   @Column({ type: 'int', default: 0 })
-  @ApiProperty({ description: 'Total number of failed calls ever made by this token' })
+  @ApiProperty({
+    description: 'Total number of failed calls ever made by this token',
+  })
   @Field()
   totalFailedCalls: number;
 
   @Column({ type: 'text', nullable: true })
-  @ApiProperty({ required: false, description: 'Plain text token (sat_...) saved for display/ops' })
+  @ApiProperty({
+    required: false,
+    description: 'Plain text token (sat_...) saved for display/ops',
+  })
   @Field({ nullable: true })
   token?: string;
 
@@ -85,7 +90,10 @@ export class SystemAccessToken {
   updatedAt: Date;
 
   @Column({ type: 'timestamptz', nullable: true })
-  @ApiProperty({ required: false, description: 'Last time the monthly calls counter was reset' })
+  @ApiProperty({
+    required: false,
+    description: 'Last time the monthly calls counter was reset',
+  })
   @Field({ nullable: true })
   lastResetAt?: Date;
 
@@ -95,7 +103,11 @@ export class SystemAccessToken {
   scopes?: string[];
 
   @Column({ type: 'text', nullable: true })
-  @ApiProperty({ required: false, description: 'Stable identifier of the requesting server (IP, hostname or fingerprint)'} )
+  @ApiProperty({
+    required: false,
+    description:
+      'Stable identifier of the requesting server (IP, hostname or fingerprint)',
+  })
   @Field({ nullable: true })
   requesterIdentifier?: string;
 }

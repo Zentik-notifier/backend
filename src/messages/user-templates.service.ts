@@ -125,9 +125,10 @@ export class UserTemplatesService {
     nameOrId: string,
   ): Promise<UserTemplate | null> {
     // Try to find by ID first (if it's a valid UUID format)
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      nameOrId,
-    );
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        nameOrId,
+      );
 
     if (isUuid) {
       const template = await this.userTemplateRepository.findOne({

@@ -1,4 +1,9 @@
-import { InstatusParser, InstatusIncidentWebhook, InstatusMaintenanceWebhook, InstatusComponentWebhook } from './instatus.parser';
+import {
+  InstatusParser,
+  InstatusIncidentWebhook,
+  InstatusMaintenanceWebhook,
+  InstatusComponentWebhook,
+} from './instatus.parser';
 import { NotificationDeliveryType } from '../../notifications/notifications.types';
 import { PayloadMapperBuiltInType } from '../../entities/payload-mapper.entity';
 
@@ -19,7 +24,9 @@ describe('InstatusParser', () => {
     });
 
     it('should have correct description', () => {
-      expect(parser.description).toBe('Parser for Instatus webhooks - handles incidents, maintenance events, and component updates');
+      expect(parser.description).toBe(
+        'Parser for Instatus webhooks - handles incidents, maintenance events, and component updates',
+      );
     });
   });
 
@@ -370,4 +377,3 @@ describe('InstatusParser', () => {
     });
   });
 });
-

@@ -55,7 +55,9 @@ export async function createAdminUsers(dataSource: DataSource) {
         // Update password if missing or empty
         if (!existingUser.password || existingUser.password.trim() === '') {
           const hashedPassword = await bcrypt.hash(adminDefaultPassword, 12);
-          logger.log(`🔐 Hashed password for existing user ${identifier} (length: ${hashedPassword.length})`);
+          logger.log(
+            `🔐 Hashed password for existing user ${identifier} (length: ${hashedPassword.length})`,
+          );
           existingUser.password = hashedPassword;
           existingUser.hasPassword = true;
           updated = true;
@@ -63,7 +65,9 @@ export async function createAdminUsers(dataSource: DataSource) {
         }
         if (updated) {
           const savedUser = await userRepo.save(existingUser);
-          logger.log(`🔐 Password saved: ${savedUser.password ? 'YES' : 'NO'} (length: ${savedUser.password?.length || 0})`);
+          logger.log(
+            `🔐 Password saved: ${savedUser.password ? 'YES' : 'NO'} (length: ${savedUser.password?.length || 0})`,
+          );
         } else {
           logger.log(`✅ User already has admin role: ${identifier}`);
         }
@@ -101,7 +105,9 @@ export async function createAdminUsers(dataSource: DataSource) {
         }
 
         const hashedPassword = await bcrypt.hash(adminDefaultPassword, 12);
-        logger.log(`🔐 Hashed password for ${identifier} (length: ${hashedPassword.length})`);
+        logger.log(
+          `🔐 Hashed password for ${identifier} (length: ${hashedPassword.length})`,
+        );
 
         const newAdminUser = userRepo.create({
           email,
@@ -118,7 +124,9 @@ export async function createAdminUsers(dataSource: DataSource) {
         logger.log(
           `✅ Created new admin user: ${email} (username: ${username}, id: ${savedUser.id})`,
         );
-        logger.log(`🔐 Password saved: ${savedUser.password ? 'YES' : 'NO'} (length: ${savedUser.password?.length || 0})`);
+        logger.log(
+          `🔐 Password saved: ${savedUser.password ? 'YES' : 'NO'} (length: ${savedUser.password?.length || 0})`,
+        );
         logger.warn(
           `🔑 Password for ${identifier} is set from ADMIN_DEFAULT_PASSWORD - Please change it on first login!`,
         );

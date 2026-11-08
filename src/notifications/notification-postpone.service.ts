@@ -77,7 +77,13 @@ export class NotificationPostponeService {
       where: {
         sendAt: LessThanOrEqual(now),
       },
-      relations: ['notification', 'notification.message', 'message', 'user', 'notification.userDevice'],
+      relations: [
+        'notification',
+        'notification.message',
+        'message',
+        'user',
+        'notification.userDevice',
+      ],
     });
   }
 
@@ -114,7 +120,7 @@ export class NotificationPostponeService {
     failed: number;
   }> {
     const postpones = await this.findReadyToSend();
-    
+
     if (postpones.length === 0) {
       return { processed: 0, succeeded: 0, failed: 0 };
     }
@@ -135,7 +141,7 @@ export class NotificationPostponeService {
         // Delete the postpone entry after successful send
         await this.postponeRepository.remove(postpone);
         succeeded++;
-        
+
         this.logger.log(
           `Successfully re-sent notification ${postpone.notificationId} and removed postpone ${postpone.id}`,
         );

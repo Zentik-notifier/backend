@@ -29,16 +29,18 @@ describe('IOSPushService APN encryption compatibility', () => {
 
   const mockLocaleService = {
     getLocale: jest.fn().mockReturnValue('en'),
-    getTranslatedText: jest.fn().mockImplementation((locale: string, key: string) => {
-      const translations: Record<string, string> = {
-        'notifications.actions.delete': 'Delete',
-        'notifications.actions.markAsRead': 'Mark as Read',
-        'notifications.actions.openNotification': 'Open',
-        'notifications.actions.snooze': 'Snooze',
-        'notifications.actions.postpone': 'Postpone',
-      };
-      return translations[key] || key;
-    }),
+    getTranslatedText: jest
+      .fn()
+      .mockImplementation((locale: string, key: string) => {
+        const translations: Record<string, string> = {
+          'notifications.actions.delete': 'Delete',
+          'notifications.actions.markAsRead': 'Mark as Read',
+          'notifications.actions.openNotification': 'Open',
+          'notifications.actions.snooze': 'Snooze',
+          'notifications.actions.postpone': 'Postpone',
+        };
+        return translations[key] || key;
+      }),
   };
 
   beforeAll(async () => {
@@ -129,7 +131,10 @@ describe('IOSPushService APN encryption compatibility', () => {
     expect(result.payload.e).toBeDefined();
     const encryptedBlob = result.payload.e as string;
 
-    const decryptedJson = await decryptApnEnvelope(encryptedBlob, privateKeyPemJson);
+    const decryptedJson = await decryptApnEnvelope(
+      encryptedBlob,
+      privateKeyPemJson,
+    );
     const sensitive = JSON.parse(decryptedJson);
 
     // Core fields must round-trip correctly
@@ -138,9 +143,7 @@ describe('IOSPushService APN encryption compatibility', () => {
     expect(sensitive.stl).toBe(mockNotification.message.subtitle);
 
     // Attachments are encoded as ["IMAGE:url"]
-    expect(sensitive.att).toEqual([
-      'IMAGE:https://example.com/image.jpg',
-    ]);
+    expect(sensitive.att).toEqual(['IMAGE:https://example.com/image.jpg']);
 
     // Tap action is encoded as abbreviated object under tp
     expect(sensitive.tp).toBeDefined();
@@ -275,10 +278,7 @@ async function decryptApnEnvelope(
 }
 
 function toBase64Url(b64: string): string {
-  return b64
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/g, '');
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 async function decryptApnEnvelopeFromBase64Url(
@@ -286,9 +286,7 @@ async function decryptApnEnvelopeFromBase64Url(
   privateKeyPemJson: string,
 ): Promise<string> {
   // Replica la normalizzazione base64url -> base64 che fa NotificationService.decryptValue
-  let base64Value = encryptedValueUrl
-    .replace(/-/g, '+')
-    .replace(/_/g, '/');
+  let base64Value = encryptedValueUrl.replace(/-/g, '+').replace(/_/g, '/');
 
   const padLength = (4 - (base64Value.length % 4)) % 4;
   if (padLength) {

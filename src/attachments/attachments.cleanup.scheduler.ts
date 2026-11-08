@@ -13,11 +13,15 @@ export class AttachmentsCleanupScheduler implements OnModuleInit {
     private readonly attachmentsService: AttachmentsService,
     private readonly serverSettingsService: ServerSettingsService,
     private readonly schedulerRegistry: SchedulerRegistry,
-  ) { }
+  ) {}
 
   async onModuleInit() {
     const cleanupJobsEnabled =
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.AttachmentsDeleteJobEnabled))?.valueBool ?? true;
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.AttachmentsDeleteJobEnabled,
+        )
+      )?.valueBool ?? true;
 
     if (!cleanupJobsEnabled) {
       this.logger.log('Attachments cleanup cron disabled');
@@ -41,10 +45,17 @@ export class AttachmentsCleanupScheduler implements OnModuleInit {
     }
   }
 
-  async runCleanupNow(): Promise<{ deletedAttachments: number; skipped: boolean }> {
+  async runCleanupNow(): Promise<{
+    deletedAttachments: number;
+    skipped: boolean;
+  }> {
     this.logger.log('Cron started: delete old attachments');
     const maxAgeInput =
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.AttachmentsMaxAge))?.valueText || '0';
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.AttachmentsMaxAge,
+        )
+      )?.valueText || '0';
     const maxAgeMs = this.parseDurationToMs(maxAgeInput);
     if (!maxAgeMs || maxAgeMs <= 0) {
       this.logger.log(

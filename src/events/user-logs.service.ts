@@ -4,10 +4,7 @@ import { Repository } from 'typeorm';
 import { EventType, UserLog, UserLogType } from '../entities';
 import { EventsService } from './events.service';
 import { CreateUserLogInput } from './dto/create-user-log.dto';
-import {
-  GetUserLogsInput,
-  PaginatedUserLogs,
-} from './dto/get-user-logs.dto';
+import { GetUserLogsInput, PaginatedUserLogs } from './dto/get-user-logs.dto';
 
 @Injectable()
 export class UserLogsService {
@@ -15,7 +12,7 @@ export class UserLogsService {
     @InjectRepository(UserLog)
     private readonly userLogsRepository: Repository<UserLog>,
     private readonly eventsService: EventsService,
-  ) { }
+  ) {}
 
   async createUserLog(
     effectiveUserId: string | undefined,
@@ -79,5 +76,3 @@ export class UserLogsService {
     };
   }
 }
-
-

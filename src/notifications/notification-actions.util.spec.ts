@@ -1,7 +1,10 @@
 import { LocaleService } from '../common/services/locale.service';
 import { Notification } from '../entities/notification.entity';
 import { DevicePlatform } from '../users/dto';
-import { AutoActionSettings, generateAutomaticActions } from './notification-actions.util';
+import {
+  AutoActionSettings,
+  generateAutomaticActions,
+} from './notification-actions.util';
 import { NotificationActionType } from './notifications.types';
 
 describe('notification-actions.util', () => {
@@ -9,15 +12,19 @@ describe('notification-actions.util', () => {
 
   beforeEach(() => {
     mockLocaleService = {
-      getTranslatedText: jest.fn((locale: string, key: string, params?: any) => {
-        const translations: Record<string, string> = {
-          'notifications.actions.delete': 'Delete',
-          'notifications.actions.markAsRead': 'Mark as Read',
-          'notifications.actions.open': 'Open',
-          'notifications.actions.snooze': params ? `Snooze ${params.minutes}m` : 'Snooze',
-        };
-        return translations[key] || key;
-      }),
+      getTranslatedText: jest.fn(
+        (locale: string, key: string, params?: any) => {
+          const translations: Record<string, string> = {
+            'notifications.actions.delete': 'Delete',
+            'notifications.actions.markAsRead': 'Mark as Read',
+            'notifications.actions.open': 'Open',
+            'notifications.actions.snooze': params
+              ? `Snooze ${params.minutes}m`
+              : 'Snooze',
+          };
+          return translations[key] || key;
+        },
+      ),
     } as any;
   });
 
@@ -41,9 +48,15 @@ describe('notification-actions.util', () => {
         );
 
         expect(actions).toHaveLength(2); // DELETE and MARK_AS_READ default to true
-        expect(actions.find(a => a.type === NotificationActionType.DELETE)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.MARK_AS_READ)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.NAVIGATE)).toBeUndefined(); // OPEN defaults to false
+        expect(
+          actions.find((a) => a.type === NotificationActionType.DELETE),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.MARK_AS_READ),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.NAVIGATE),
+        ).toBeUndefined(); // OPEN defaults to false
       });
 
       it('should add DELETE and MARK_AS_READ actions by default for Android', () => {
@@ -54,9 +67,15 @@ describe('notification-actions.util', () => {
         );
 
         expect(actions).toHaveLength(2); // DELETE and MARK_AS_READ default to true
-        expect(actions.find(a => a.type === NotificationActionType.DELETE)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.MARK_AS_READ)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.NAVIGATE)).toBeUndefined(); // OPEN defaults to false
+        expect(
+          actions.find((a) => a.type === NotificationActionType.DELETE),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.MARK_AS_READ),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.NAVIGATE),
+        ).toBeUndefined(); // OPEN defaults to false
       });
 
       it('should add DELETE and MARK_AS_READ actions by default for Web', () => {
@@ -67,9 +86,15 @@ describe('notification-actions.util', () => {
         );
 
         expect(actions).toHaveLength(2); // DELETE and MARK_AS_READ default to true
-        expect(actions.find(a => a.type === NotificationActionType.DELETE)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.MARK_AS_READ)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.NAVIGATE)).toBeUndefined(); // OPEN defaults to false
+        expect(
+          actions.find((a) => a.type === NotificationActionType.DELETE),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.MARK_AS_READ),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.NAVIGATE),
+        ).toBeUndefined(); // OPEN defaults to false
       });
     });
 
@@ -106,9 +131,17 @@ describe('notification-actions.util', () => {
         );
 
         expect(actions).toHaveLength(2);
-        expect(actions.find(a => a.type === NotificationActionType.DELETE)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.MARK_AS_READ)).toBeUndefined();
-        expect(actions.find(a => a.type === NotificationActionType.OPEN_NOTIFICATION)).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.DELETE),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.MARK_AS_READ),
+        ).toBeUndefined();
+        expect(
+          actions.find(
+            (a) => a.type === NotificationActionType.OPEN_NOTIFICATION,
+          ),
+        ).toBeDefined();
       });
     });
 
@@ -165,9 +198,17 @@ describe('notification-actions.util', () => {
         );
 
         expect(actions).toHaveLength(3);
-        expect(actions.find(a => a.type === NotificationActionType.DELETE)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.MARK_AS_READ)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.OPEN_NOTIFICATION)).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.DELETE),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.MARK_AS_READ),
+        ).toBeDefined();
+        expect(
+          actions.find(
+            (a) => a.type === NotificationActionType.OPEN_NOTIFICATION,
+          ),
+        ).toBeDefined();
       });
 
       it('should mix payload flags and user settings correctly', () => {
@@ -195,9 +236,17 @@ describe('notification-actions.util', () => {
         );
 
         expect(actions).toHaveLength(3);
-        expect(actions.find(a => a.type === NotificationActionType.DELETE)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.MARK_AS_READ)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.OPEN_NOTIFICATION)).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.DELETE),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.MARK_AS_READ),
+        ).toBeDefined();
+        expect(
+          actions.find(
+            (a) => a.type === NotificationActionType.OPEN_NOTIFICATION,
+          ),
+        ).toBeDefined();
       });
     });
 
@@ -210,15 +259,23 @@ describe('notification-actions.util', () => {
           mockLocaleService,
         );
         expect(actions).toHaveLength(2); // DELETE and MARK_AS_READ default to true
-        expect(actions.find(a => a.type === NotificationActionType.DELETE)).toBeDefined();
-        expect(actions.find(a => a.type === NotificationActionType.MARK_AS_READ)).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.DELETE),
+        ).toBeDefined();
+        expect(
+          actions.find((a) => a.type === NotificationActionType.MARK_AS_READ),
+        ).toBeDefined();
 
         // Test 2: No payload, user settings false -> user settings (false)
         actions = generateAutomaticActions(
           mockNotification as Notification,
           DevicePlatform.IOS,
           mockLocaleService,
-          { autoAddDeleteAction: false, autoAddMarkAsReadAction: false, autoAddOpenNotificationAction: false },
+          {
+            autoAddDeleteAction: false,
+            autoAddMarkAsReadAction: false,
+            autoAddOpenNotificationAction: false,
+          },
         );
         expect(actions).toHaveLength(0);
 
@@ -236,7 +293,11 @@ describe('notification-actions.util', () => {
           notificationWithFlags as Notification,
           DevicePlatform.IOS,
           mockLocaleService,
-          { autoAddDeleteAction: false, autoAddMarkAsReadAction: false, autoAddOpenNotificationAction: false },
+          {
+            autoAddDeleteAction: false,
+            autoAddMarkAsReadAction: false,
+            autoAddOpenNotificationAction: false,
+          },
         );
         expect(actions).toHaveLength(3);
       });
@@ -259,7 +320,9 @@ describe('notification-actions.util', () => {
         );
 
         expect(actions).toHaveLength(5); // 2 automatic (DELETE, MARK_AS_READ) + 3 snoozes
-        const snoozeActions = actions.filter(a => a.type === NotificationActionType.SNOOZE);
+        const snoozeActions = actions.filter(
+          (a) => a.type === NotificationActionType.SNOOZE,
+        );
         expect(snoozeActions).toHaveLength(3);
         expect(snoozeActions[0].value).toBe('5');
         expect(snoozeActions[1].value).toBe('15');
@@ -291,12 +354,22 @@ describe('notification-actions.util', () => {
           mockNotification as Notification,
           DevicePlatform.IOS,
           mockLocaleService,
-          { autoAddDeleteAction: true, autoAddMarkAsReadAction: true, autoAddOpenNotificationAction: true },
+          {
+            autoAddDeleteAction: true,
+            autoAddMarkAsReadAction: true,
+            autoAddOpenNotificationAction: true,
+          },
         );
 
-        const deleteAction = actions.find(a => a.type === NotificationActionType.DELETE);
-        const markAsReadAction = actions.find(a => a.type === NotificationActionType.MARK_AS_READ);
-        const openAction = actions.find(a => a.type === NotificationActionType.OPEN_NOTIFICATION);
+        const deleteAction = actions.find(
+          (a) => a.type === NotificationActionType.DELETE,
+        );
+        const markAsReadAction = actions.find(
+          (a) => a.type === NotificationActionType.MARK_AS_READ,
+        );
+        const openAction = actions.find(
+          (a) => a.type === NotificationActionType.OPEN_NOTIFICATION,
+        );
 
         // iOS uses SF Symbols
         expect(deleteAction?.icon).toBe('trash.fill');
@@ -309,12 +382,22 @@ describe('notification-actions.util', () => {
           mockNotification as Notification,
           DevicePlatform.ANDROID,
           mockLocaleService,
-          { autoAddDeleteAction: true, autoAddMarkAsReadAction: true, autoAddOpenNotificationAction: true },
+          {
+            autoAddDeleteAction: true,
+            autoAddMarkAsReadAction: true,
+            autoAddOpenNotificationAction: true,
+          },
         );
 
-        const deleteAction = actions.find(a => a.type === NotificationActionType.DELETE);
-        const markAsReadAction = actions.find(a => a.type === NotificationActionType.MARK_AS_READ);
-        const openAction = actions.find(a => a.type === NotificationActionType.OPEN_NOTIFICATION);
+        const deleteAction = actions.find(
+          (a) => a.type === NotificationActionType.DELETE,
+        );
+        const markAsReadAction = actions.find(
+          (a) => a.type === NotificationActionType.MARK_AS_READ,
+        );
+        const openAction = actions.find(
+          (a) => a.type === NotificationActionType.OPEN_NOTIFICATION,
+        );
 
         // Android uses Emoji
         expect(deleteAction?.icon).toBe('🗑️');
@@ -327,12 +410,22 @@ describe('notification-actions.util', () => {
           mockNotification as Notification,
           DevicePlatform.WEB,
           mockLocaleService,
-          { autoAddDeleteAction: true, autoAddMarkAsReadAction: true, autoAddOpenNotificationAction: true },
+          {
+            autoAddDeleteAction: true,
+            autoAddMarkAsReadAction: true,
+            autoAddOpenNotificationAction: true,
+          },
         );
 
-        const deleteAction = actions.find(a => a.type === NotificationActionType.DELETE);
-        const markAsReadAction = actions.find(a => a.type === NotificationActionType.MARK_AS_READ);
-        const openAction = actions.find(a => a.type === NotificationActionType.OPEN_NOTIFICATION);
+        const deleteAction = actions.find(
+          (a) => a.type === NotificationActionType.DELETE,
+        );
+        const markAsReadAction = actions.find(
+          (a) => a.type === NotificationActionType.MARK_AS_READ,
+        );
+        const openAction = actions.find(
+          (a) => a.type === NotificationActionType.OPEN_NOTIFICATION,
+        );
 
         // Web uses Emoji (same as Android)
         expect(deleteAction?.icon).toBe('🗑️');
@@ -355,7 +448,9 @@ describe('notification-actions.util', () => {
           DevicePlatform.IOS,
           mockLocaleService,
         );
-        let snoozeAction = actions.find(a => a.type === NotificationActionType.SNOOZE);
+        let snoozeAction = actions.find(
+          (a) => a.type === NotificationActionType.SNOOZE,
+        );
         expect(snoozeAction?.icon).toBe('clock.fill');
 
         // Android
@@ -364,7 +459,9 @@ describe('notification-actions.util', () => {
           DevicePlatform.ANDROID,
           mockLocaleService,
         );
-        snoozeAction = actions.find(a => a.type === NotificationActionType.SNOOZE);
+        snoozeAction = actions.find(
+          (a) => a.type === NotificationActionType.SNOOZE,
+        );
         expect(snoozeAction?.icon).toBe('⏰');
 
         // Web
@@ -373,7 +470,9 @@ describe('notification-actions.util', () => {
           DevicePlatform.WEB,
           mockLocaleService,
         );
-        snoozeAction = actions.find(a => a.type === NotificationActionType.SNOOZE);
+        snoozeAction = actions.find(
+          (a) => a.type === NotificationActionType.SNOOZE,
+        );
         expect(snoozeAction?.icon).toBe('⏰');
       });
     });
@@ -384,10 +483,16 @@ describe('notification-actions.util', () => {
           mockNotification as Notification,
           DevicePlatform.IOS,
           mockLocaleService,
-          { autoAddDeleteAction: true, autoAddMarkAsReadAction: true, autoAddOpenNotificationAction: true },
+          {
+            autoAddDeleteAction: true,
+            autoAddMarkAsReadAction: true,
+            autoAddOpenNotificationAction: true,
+          },
         );
 
-        const deleteAction = actions.find(a => a.type === NotificationActionType.DELETE);
+        const deleteAction = actions.find(
+          (a) => a.type === NotificationActionType.DELETE,
+        );
         expect(deleteAction?.destructive).toBe(true);
       });
 
@@ -396,10 +501,16 @@ describe('notification-actions.util', () => {
           mockNotification as Notification,
           DevicePlatform.IOS,
           mockLocaleService,
-          { autoAddDeleteAction: true, autoAddMarkAsReadAction: true, autoAddOpenNotificationAction: true },
+          {
+            autoAddDeleteAction: true,
+            autoAddMarkAsReadAction: true,
+            autoAddOpenNotificationAction: true,
+          },
         );
 
-        const markAsReadAction = actions.find(a => a.type === NotificationActionType.MARK_AS_READ);
+        const markAsReadAction = actions.find(
+          (a) => a.type === NotificationActionType.MARK_AS_READ,
+        );
         expect(markAsReadAction?.destructive).toBe(false);
       });
 
@@ -408,10 +519,16 @@ describe('notification-actions.util', () => {
           mockNotification as Notification,
           DevicePlatform.IOS,
           mockLocaleService,
-          { autoAddDeleteAction: true, autoAddMarkAsReadAction: true, autoAddOpenNotificationAction: true },
+          {
+            autoAddDeleteAction: true,
+            autoAddMarkAsReadAction: true,
+            autoAddOpenNotificationAction: true,
+          },
         );
 
-        const openAction = actions.find(a => a.type === NotificationActionType.OPEN_NOTIFICATION);
+        const openAction = actions.find(
+          (a) => a.type === NotificationActionType.OPEN_NOTIFICATION,
+        );
         expect(openAction?.value).toBe('notif-1');
       });
     });

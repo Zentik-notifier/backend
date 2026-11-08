@@ -20,7 +20,9 @@ export class ExternalNotifyCredentialsStore {
   ) {}
 
   private key(systemId: string, channel?: string | null): string {
-    return channel != null && channel !== '' ? `${systemId}:${channel}` : systemId;
+    return channel != null && channel !== ''
+      ? `${systemId}:${channel}`
+      : systemId;
   }
 
   async get(
@@ -29,7 +31,11 @@ export class ExternalNotifyCredentialsStore {
     channel?: string | null,
   ): Promise<ExternalNotifyCredentialPayload | null> {
     const row = await this.userSettingsRepo.findOne({
-      where: { userId, configType: UserSettingType.ExternalNotifyCredentials, deviceId: IsNull() },
+      where: {
+        userId,
+        configType: UserSettingType.ExternalNotifyCredentials,
+        deviceId: IsNull(),
+      },
     });
     if (!row?.valueText) return null;
     try {
@@ -47,9 +53,15 @@ export class ExternalNotifyCredentialsStore {
     channel?: string | null,
   ): Promise<void> {
     const row = await this.userSettingsRepo.findOne({
-      where: { userId, configType: UserSettingType.ExternalNotifyCredentials, deviceId: IsNull() },
+      where: {
+        userId,
+        configType: UserSettingType.ExternalNotifyCredentials,
+        deviceId: IsNull(),
+      },
     });
-    const map: CredentialsMap = row?.valueText ? (JSON.parse(row.valueText) as CredentialsMap) : {};
+    const map: CredentialsMap = row?.valueText
+      ? (JSON.parse(row.valueText) as CredentialsMap)
+      : {};
     map[this.key(systemId, channel)] = {
       authUser: payload.authUser ?? null,
       authPassword: payload.authPassword ?? null,
@@ -71,9 +83,17 @@ export class ExternalNotifyCredentialsStore {
     }
   }
 
-  async delete(userId: string, systemId: string, channel?: string | null): Promise<void> {
+  async delete(
+    userId: string,
+    systemId: string,
+    channel?: string | null,
+  ): Promise<void> {
     const row = await this.userSettingsRepo.findOne({
-      where: { userId, configType: UserSettingType.ExternalNotifyCredentials, deviceId: IsNull() },
+      where: {
+        userId,
+        configType: UserSettingType.ExternalNotifyCredentials,
+        deviceId: IsNull(),
+      },
     });
     if (!row?.valueText) return;
     try {

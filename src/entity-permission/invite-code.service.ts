@@ -7,7 +7,6 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { InviteCode } from '../entities/invite-code.entity';
-import { EntityPermission } from '../entities/entity-permission.entity';
 import { User } from '../entities/user.entity';
 import { Permission, ResourceType } from '../auth/dto/auth.dto';
 import { EntityPermissionService } from './entity-permission.service';
@@ -47,12 +46,13 @@ export class InviteCodeService {
     creatorUserId: string,
   ): Promise<InviteCode> {
     // Verify creator has ADMIN permission on the resource
-    const hasAdminPermission = await this.entityPermissionService.hasPermissions(
-      creatorUserId,
-      input.resourceType,
-      input.resourceId,
-      [Permission.ADMIN],
-    );
+    const hasAdminPermission =
+      await this.entityPermissionService.hasPermissions(
+        creatorUserId,
+        input.resourceType,
+        input.resourceId,
+        [Permission.ADMIN],
+      );
 
     if (!hasAdminPermission) {
       throw new BadRequestException(
@@ -120,12 +120,13 @@ export class InviteCodeService {
     userId: string,
   ): Promise<InviteCode[]> {
     // Verify user has ADMIN permission
-    const hasAdminPermission = await this.entityPermissionService.hasPermissions(
-      userId,
-      resourceType,
-      resourceId,
-      [Permission.ADMIN],
-    );
+    const hasAdminPermission =
+      await this.entityPermissionService.hasPermissions(
+        userId,
+        resourceType,
+        resourceId,
+        [Permission.ADMIN],
+      );
 
     if (!hasAdminPermission) {
       throw new BadRequestException(
@@ -180,17 +181,19 @@ export class InviteCodeService {
     }
 
     // Check if user already has ALL the permissions that this invite code would grant
-    const existingPermissions = await this.entityPermissionService.hasPermissionsForInviteCode(
-      userId,
-      inviteCode.resourceType,
-      inviteCode.resourceId,
-      inviteCode.permissions, // Check for ALL permissions that the invite code grants
-    );
+    const existingPermissions =
+      await this.entityPermissionService.hasPermissionsForInviteCode(
+        userId,
+        inviteCode.resourceType,
+        inviteCode.resourceId,
+        inviteCode.permissions, // Check for ALL permissions that the invite code grants
+      );
 
     if (existingPermissions) {
       return {
         success: false,
-        error: 'You already have all the permissions this invite code would grant',
+        error:
+          'You already have all the permissions this invite code would grant',
       };
     }
 
@@ -258,12 +261,13 @@ export class InviteCodeService {
     }
 
     // Verify user has ADMIN permission
-    const hasAdminPermission = await this.entityPermissionService.hasPermissions(
-      userId,
-      inviteCode.resourceType,
-      inviteCode.resourceId,
-      [Permission.ADMIN],
-    );
+    const hasAdminPermission =
+      await this.entityPermissionService.hasPermissions(
+        userId,
+        inviteCode.resourceType,
+        inviteCode.resourceId,
+        [Permission.ADMIN],
+      );
 
     if (!hasAdminPermission) {
       throw new BadRequestException(
@@ -281,7 +285,9 @@ export class InviteCodeService {
       if (input.expiresAt) {
         const expiresAt = new Date(input.expiresAt);
         if (expiresAt <= new Date()) {
-          throw new BadRequestException('Expiration date must be in the future');
+          throw new BadRequestException(
+            'Expiration date must be in the future',
+          );
         }
         inviteCode.expiresAt = expiresAt;
       } else {
@@ -303,10 +309,7 @@ export class InviteCodeService {
   /**
    * Delete an invite code
    */
-  async deleteInviteCode(
-    codeId: string,
-    userId: string,
-  ): Promise<void> {
+  async deleteInviteCode(codeId: string, userId: string): Promise<void> {
     const inviteCode = await this.inviteCodeRepository.findOne({
       where: { id: codeId },
     });
@@ -316,12 +319,13 @@ export class InviteCodeService {
     }
 
     // Verify user has ADMIN permission
-    const hasAdminPermission = await this.entityPermissionService.hasPermissions(
-      userId,
-      inviteCode.resourceType,
-      inviteCode.resourceId,
-      [Permission.ADMIN],
-    );
+    const hasAdminPermission =
+      await this.entityPermissionService.hasPermissions(
+        userId,
+        inviteCode.resourceType,
+        inviteCode.resourceId,
+        [Permission.ADMIN],
+      );
 
     if (!hasAdminPermission) {
       throw new BadRequestException(
@@ -336,10 +340,7 @@ export class InviteCodeService {
   /**
    * Get invite code by ID
    */
-  async getInviteCodeById(
-    codeId: string,
-    userId: string,
-  ): Promise<InviteCode> {
+  async getInviteCodeById(codeId: string, userId: string): Promise<InviteCode> {
     const inviteCode = await this.inviteCodeRepository.findOne({
       where: { id: codeId },
       relations: ['creator'],
@@ -350,12 +351,13 @@ export class InviteCodeService {
     }
 
     // Verify user has ADMIN permission
-    const hasAdminPermission = await this.entityPermissionService.hasPermissions(
-      userId,
-      inviteCode.resourceType,
-      inviteCode.resourceId,
-      [Permission.ADMIN],
-    );
+    const hasAdminPermission =
+      await this.entityPermissionService.hasPermissions(
+        userId,
+        inviteCode.resourceType,
+        inviteCode.resourceId,
+        [Permission.ADMIN],
+      );
 
     if (!hasAdminPermission) {
       throw new BadRequestException(
@@ -366,4 +368,3 @@ export class InviteCodeService {
     return inviteCode;
   }
 }
-

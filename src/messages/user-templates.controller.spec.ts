@@ -44,12 +44,9 @@ describe('UserTemplatesController', () => {
       .useValue({ canActivate: jest.fn(() => true) })
       .compile();
 
-    controller = module.get<UserTemplatesController>(
-      UserTemplatesController,
-    );
-    userTemplatesService = module.get<UserTemplatesService>(
-      UserTemplatesService,
-    );
+    controller = module.get<UserTemplatesController>(UserTemplatesController);
+    userTemplatesService =
+      module.get<UserTemplatesService>(UserTemplatesService);
 
     jest.clearAllMocks();
   });

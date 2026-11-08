@@ -508,7 +508,7 @@ describe('NotificationsService', () => {
         .mockResolvedValueOnce('Onboard')
         .mockResolvedValueOnce('Local')
         .mockResolvedValueOnce('Local');
-      
+
       mockIOSPushService.provider = null;
 
       const result = await service.getNotificationServices();
@@ -523,7 +523,7 @@ describe('NotificationsService', () => {
         .mockResolvedValueOnce('Local')
         .mockResolvedValueOnce('Onboard')
         .mockResolvedValueOnce('Local');
-      
+
       mockFirebasePushService.app = null;
 
       const result = await service.getNotificationServices();
@@ -538,7 +538,7 @@ describe('NotificationsService', () => {
         .mockResolvedValueOnce('Local')
         .mockResolvedValueOnce('Local')
         .mockResolvedValueOnce('Onboard');
-      
+
       mockWebPushService.configured = false;
 
       const result = await service.getNotificationServices();
@@ -719,7 +719,9 @@ describe('NotificationsService', () => {
         },
       };
 
-      mockIOSPushService.sendPrebuilt.mockResolvedValue({ success: false } as any);
+      mockIOSPushService.sendPrebuilt.mockResolvedValue({
+        success: false,
+      } as any);
 
       const result = await service.sendPrebuilt(iosPayload);
       const iosResult: any = result;

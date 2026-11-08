@@ -26,7 +26,10 @@ import { ServerSettingType } from '../entities/server-setting.entity';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
 import { NtfySubscriptionService } from './providers/ntfy/ntfy-subscription.service';
 import { ExternalNotifySystemService } from './external-notify-system.service';
-import { CreateExternalNotifySystemDto, UpdateExternalNotifySystemDto } from './dto';
+import {
+  CreateExternalNotifySystemDto,
+  UpdateExternalNotifySystemDto,
+} from './dto';
 
 @UseGuards(JwtOrAccessTokenGuard)
 @ApiBearerAuth()
@@ -55,7 +58,9 @@ export class ExternalNotifySystemController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all external notify systems for the authenticated user' })
+  @ApiOperation({
+    summary: 'Get all external notify systems for the authenticated user',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of external notify systems',

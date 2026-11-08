@@ -212,7 +212,7 @@ export class MessageReminderService {
    */
   async getUnreadNotificationsToRemind(): Promise<Notification[]> {
     const reminders = await this.findReadyToSend();
-    
+
     if (reminders.length === 0) {
       return [];
     }
@@ -227,20 +227,20 @@ export class MessageReminderService {
 
     // For each user, find their unread notifications for the reminder messages
     const allUnreadNotifications: Notification[] = [];
-    
+
     for (const [userId, userReminders] of remindersByUser.entries()) {
-      const messageIds = userReminders.map(r => r.messageId);
-      
+      const messageIds = userReminders.map((r) => r.messageId);
+
       // Find unread notifications for this user and these messages
       const unreadNotifications = await this.notificationRepository.find({
-        where: messageIds.map(messageId => ({
+        where: messageIds.map((messageId) => ({
           message: { id: messageId },
           userId,
           readAt: null as any, // Only unread notifications
         })),
         relations: ['message', 'message.bucket', 'user', 'userDevice'],
       });
-      
+
       allUnreadNotifications.push(...unreadNotifications);
     }
 

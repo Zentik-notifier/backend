@@ -1,4 +1,4 @@
-import { Field, ObjectType, registerEnumType } from '@nestjs/graphql';
+import { Field, ObjectType } from '@nestjs/graphql';
 import {
   Column,
   CreateDateColumn,
@@ -28,7 +28,9 @@ export class InviteCode {
   @Column({ type: 'enum', enum: ResourceType })
   resourceType: ResourceType;
 
-  @Field(() => String, { description: 'Resource ID this code grants access to' })
+  @Field(() => String, {
+    description: 'Resource ID this code grants access to',
+  })
   @Column()
   @Index()
   resourceId: string;
@@ -46,15 +48,23 @@ export class InviteCode {
   @Column('simple-array')
   permissions: Permission[];
 
-  @Field(() => String, { nullable: true, description: 'Expiration date for this code' })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Expiration date for this code',
+  })
   @Column({ type: 'timestamp', nullable: true })
   expiresAt: Date | null;
 
-  @Field(() => Number, { description: 'Number of times this code has been used' })
+  @Field(() => Number, {
+    description: 'Number of times this code has been used',
+  })
   @Column({ default: 0 })
   usageCount: number;
 
-  @Field(() => Number, { nullable: true, description: 'Maximum number of uses (null = unlimited)' })
+  @Field(() => Number, {
+    nullable: true,
+    description: 'Maximum number of uses (null = unlimited)',
+  })
   @Column({ nullable: true })
   maxUses: number | null;
 
@@ -66,4 +76,3 @@ export class InviteCode {
   @UpdateDateColumn()
   updatedAt: Date;
 }
-

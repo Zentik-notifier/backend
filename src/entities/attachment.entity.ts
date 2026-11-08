@@ -10,7 +10,6 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { MediaType } from '../notifications/notifications.types';
-import { Message } from './message.entity';
 import { User } from './user.entity';
 
 @ObjectType()

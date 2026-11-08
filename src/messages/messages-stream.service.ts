@@ -21,7 +21,9 @@ export class MessagesStreamService implements OnModuleInit, OnModuleDestroy {
   private messageDeletedIterator: AsyncGenerator<unknown> | null = null;
   private running = false;
 
-  constructor(private readonly subscriptionService: GraphQLSubscriptionService) {
+  constructor(
+    private readonly subscriptionService: GraphQLSubscriptionService,
+  ) {
     this.notifier.setMaxListeners(this.notifierMaxListeners);
   }
 
@@ -29,7 +31,11 @@ export class MessagesStreamService implements OnModuleInit, OnModuleDestroy {
     return bucketId ? `${userId}:${bucketId}` : userId;
   }
 
-  private push(userId: string, bucketId: string | undefined, event: StreamEvent): void {
+  private push(
+    userId: string,
+    bucketId: string | undefined,
+    event: StreamEvent,
+  ): void {
     const key = this.bufferKey(userId, bucketId);
     let list = this.buffers.get(key);
     if (!list) {
@@ -43,13 +49,21 @@ export class MessagesStreamService implements OnModuleInit, OnModuleDestroy {
     this.notifier.emit(`event:${key}`);
   }
 
-  getEvents(userId: string, bucketId: string | undefined, since: number): StreamEvent[] {
+  getEvents(
+    userId: string,
+    bucketId: string | undefined,
+    since: number,
+  ): StreamEvent[] {
     const key = this.bufferKey(userId, bucketId);
     const list = this.buffers.get(key) ?? [];
     return list.filter((e) => e.at > since);
   }
 
-  waitForNext(userId: string, bucketId: string | undefined, timeoutMs: number): Promise<boolean> {
+  waitForNext(
+    userId: string,
+    bucketId: string | undefined,
+    timeoutMs: number,
+  ): Promise<boolean> {
     const key = this.bufferKey(userId, bucketId);
     const eventKey = `event:${key}`;
     return new Promise((resolve) => {
@@ -76,7 +90,8 @@ export class MessagesStreamService implements OnModuleInit, OnModuleDestroy {
         if (!this.running || !payload?.userId) continue;
         const message = payload.messageCreated;
         if (!message) continue;
-        const bucketId = typeof message.bucketId === 'string' ? message.bucketId : undefined;
+        const bucketId =
+          typeof message.bucketId === 'string' ? message.bucketId : undefined;
         const event: StreamEvent = {
           at: Date.now(),
           type: 'message_created',
@@ -94,11 +109,18 @@ export class MessagesStreamService implements OnModuleInit, OnModuleDestroy {
     const it = this.subscriptionService.messageDeleted();
     this.messageDeletedIterator = it as AsyncGenerator<unknown>;
     try {
-      for await (const payload of it as AsyncIterable<{ userId: string; messageDeleted?: string }>) {
+      for await (const payload of it as AsyncIterable<{
+        userId: string;
+        messageDeleted?: string;
+      }>) {
         if (!this.running || !payload?.userId) continue;
         const messageId = payload.messageDeleted;
         if (messageId == null) continue;
-        const event: StreamEvent = { at: Date.now(), type: 'message_deleted', messageId };
+        const event: StreamEvent = {
+          at: Date.now(),
+          type: 'message_deleted',
+          messageId,
+        };
         this.push(payload.userId, undefined, event);
       }
     } catch {
@@ -114,8 +136,10 @@ export class MessagesStreamService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy(): Promise<void> {
     this.running = false;
-    if (this.messageCreatedIterator?.return) this.messageCreatedIterator.return(undefined);
-    if (this.messageDeletedIterator?.return) this.messageDeletedIterator.return(undefined);
+    if (this.messageCreatedIterator?.return)
+      this.messageCreatedIterator.return(undefined);
+    if (this.messageDeletedIterator?.return)
+      this.messageDeletedIterator.return(undefined);
     this.notifier.removeAllListeners();
   }
 }

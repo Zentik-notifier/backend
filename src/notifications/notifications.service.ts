@@ -54,14 +54,17 @@ export class NotificationsService implements OnModuleInit {
     private readonly eventTrackingService: EventTrackingService,
     private readonly eventsService: EventsService,
     private readonly configService: ConfigService,
-  ) { }
+  ) {}
 
   async onModuleInit() {
     this.logger.log('Initializing push notification services...');
     await this.initializePushServices();
   }
 
-  private async hasNotificationAckEvent(notificationId: string, deviceId: string): Promise<boolean> {
+  private async hasNotificationAckEvent(
+    notificationId: string,
+    deviceId: string,
+  ): Promise<boolean> {
     const existingEvent = await this.eventsService.findAllPaginated({
       type: EventType.NOTIFICATION_ACK,
       objectId: notificationId,
@@ -94,14 +97,14 @@ export class NotificationsService implements OnModuleInit {
     }
 
     // Get all notification IDs and device IDs
-    const notificationIds = notificationDevicePairs.map((p) => p.notificationId);
+    const notificationIds = notificationDevicePairs.map(
+      (p) => p.notificationId,
+    );
     const deviceIds = notificationDevicePairs.map((p) => p.deviceId);
 
     // Create a Set for quick lookup of valid pairs
     const validPairs = new Set(
-      notificationDevicePairs.map(
-        (p) => `${p.notificationId}:${p.deviceId}`,
-      ),
+      notificationDevicePairs.map((p) => `${p.notificationId}:${p.deviceId}`),
     );
 
     // Query for existing ACK events in batch
@@ -119,9 +122,7 @@ export class NotificationsService implements OnModuleInit {
 
     // Filter to only include events that match valid (notificationId, deviceId) pairs
     const existingNotificationIds = existingEvents
-      .filter((e) =>
-        validPairs.has(`${e.notificationId}:${e.deviceId}`),
-      )
+      .filter((e) => validPairs.has(`${e.notificationId}:${e.deviceId}`))
       .map((e) => e.notificationId as string);
 
     return new Set(existingNotificationIds);
@@ -135,18 +136,21 @@ export class NotificationsService implements OnModuleInit {
     firebaseMode: string;
     webMode: string;
   }> {
-    const apnMode = (await this.serverSettingsService.getStringValue(
-      ServerSettingType.ApnPush,
-      'Off',
-    )) || 'Off';
-    const firebaseMode = (await this.serverSettingsService.getStringValue(
-      ServerSettingType.FirebasePush,
-      'Off',
-    )) || 'Off';
-    const webMode = (await this.serverSettingsService.getStringValue(
-      ServerSettingType.WebPush,
-      'Off',
-    )) || 'Off';
+    const apnMode =
+      (await this.serverSettingsService.getStringValue(
+        ServerSettingType.ApnPush,
+        'Off',
+      )) || 'Off';
+    const firebaseMode =
+      (await this.serverSettingsService.getStringValue(
+        ServerSettingType.FirebasePush,
+        'Off',
+      )) || 'Off';
+    const webMode =
+      (await this.serverSettingsService.getStringValue(
+        ServerSettingType.WebPush,
+        'Off',
+      )) || 'Off';
 
     return { apnMode, firebaseMode, webMode };
   }
@@ -156,7 +160,8 @@ export class NotificationsService implements OnModuleInit {
    */
   private async initializePushServices(): Promise<void> {
     try {
-      const forceActive = this.configService.get('FORCE_ACTIVE_PUSH_NOTIFICATIONS') === 'true';
+      const forceActive =
+        this.configService.get('FORCE_ACTIVE_PUSH_NOTIFICATIONS') === 'true';
       const { apnMode, firebaseMode, webMode } = await this.getPushModes();
 
       // Initialize iOS Push Service if enabled
@@ -170,7 +175,9 @@ export class NotificationsService implements OnModuleInit {
           this.logger.error('Failed to initialize iOS Push Service:', error);
         }
       } else {
-        this.logger.log(`iOS Push Service mode: ${apnMode} (skipping initialization)`);
+        this.logger.log(
+          `iOS Push Service mode: ${apnMode} (skipping initialization)`,
+        );
       }
 
       // Initialize Firebase Push Service if enabled
@@ -180,10 +187,15 @@ export class NotificationsService implements OnModuleInit {
           await (this.firebasePushService as any).ensureInitialized();
           this.logger.log('Firebase Push Service initialized successfully');
         } catch (error) {
-          this.logger.error('Failed to initialize Firebase Push Service:', error);
+          this.logger.error(
+            'Failed to initialize Firebase Push Service:',
+            error,
+          );
         }
       } else {
-        this.logger.log(`Firebase Push Service mode: ${firebaseMode} (skipping initialization)`);
+        this.logger.log(
+          `Firebase Push Service mode: ${firebaseMode} (skipping initialization)`,
+        );
       }
 
       // Initialize Web Push Service if enabled
@@ -196,7 +208,9 @@ export class NotificationsService implements OnModuleInit {
           this.logger.error('Failed to initialize Web Push Service:', error);
         }
       } else {
-        this.logger.log(`Web Push Service mode: ${webMode} (skipping initialization)`);
+        this.logger.log(
+          `Web Push Service mode: ${webMode} (skipping initialization)`,
+        );
       }
 
       this.logger.log('Push notification services initialization completed');
@@ -249,7 +263,10 @@ export class NotificationsService implements OnModuleInit {
 
     // Track NOTIFICATION_ACK event if it doesn't exist for this device/notification
     if (notification.userDeviceId) {
-      const hasAckEvent = await this.hasNotificationAckEvent(notification.id, notification.userDeviceId);
+      const hasAckEvent = await this.hasNotificationAckEvent(
+        notification.id,
+        notification.userDeviceId,
+      );
       if (!hasAckEvent) {
         await this.eventTrackingService.trackNotificationAck(
           userId,
@@ -332,7 +349,7 @@ export class NotificationsService implements OnModuleInit {
     const notification = await this.findOne(id, userId);
     notification.readAt = undefined;
 
-    const updated = await this.notificationsRepository.save(notification);
+    await this.notificationsRepository.save(notification);
     this.logger.log(`Notification ${id} marked as unread for user ${userId}`);
 
     return this.findOne(id, userId);
@@ -503,17 +520,13 @@ export class NotificationsService implements OnModuleInit {
 
       // Create ACK events in batch for notifications that don't have them yet
       const eventsToCreate = deviceNotifications
-        .filter(
-          (n) =>
-            n.userDeviceId &&
-            !existingAckNotificationIds.has(n.id),
-        )
+        .filter((n) => n.userDeviceId && !existingAckNotificationIds.has(n.id))
         .map((n) =>
           this.eventsRepository.create({
             type: EventType.NOTIFICATION_ACK,
             userId,
             objectId: n.id,
-            targetId: n.userDeviceId!,
+            targetId: n.userDeviceId,
           }),
         );
 
@@ -598,10 +611,15 @@ export class NotificationsService implements OnModuleInit {
     // Cancel ALL reminders for all messages that were marked as read (for all users)
     if (unreadNotifications.length > 0) {
       try {
-        const uniqueMessageIds = [...new Set(unreadNotifications.map(n => n.message?.id).filter(Boolean))];
+        const uniqueMessageIds = [
+          ...new Set(
+            unreadNotifications.map((n) => n.message?.id).filter(Boolean),
+          ),
+        ];
         let totalCancelled = 0;
         for (const messageId of uniqueMessageIds) {
-          const cancelledCount = await this.reminderService.cancelRemindersByMessage(messageId);
+          const cancelledCount =
+            await this.reminderService.cancelRemindersByMessage(messageId);
           totalCancelled += cancelledCount;
         }
         if (totalCancelled > 0) {
@@ -616,7 +634,9 @@ export class NotificationsService implements OnModuleInit {
         );
       }
     } else if (!this.reminderService) {
-      this.logger.warn('MessageReminderService not available - skipping reminder cancellation');
+      this.logger.warn(
+        'MessageReminderService not available - skipping reminder cancellation',
+      );
     }
 
     return { updatedCount };
@@ -644,10 +664,9 @@ export class NotificationsService implements OnModuleInit {
     );
     if (!device) {
       this.logger.warn(
-        `updateReceivedUpTo: device not found for user=${userId} token=${deviceToken?.slice(
-          0,
-          8,
-        ) ?? 'undefined'}...`,
+        `updateReceivedUpTo: device not found for user=${userId} token=${
+          deviceToken?.slice(0, 8) ?? 'undefined'
+        }...`,
       );
       return { updatedCount: 0 };
     }
@@ -691,7 +710,10 @@ export class NotificationsService implements OnModuleInit {
 
     // Track NOTIFICATION_ACK event if it doesn't exist for this device/notification
     if (notification.userDeviceId) {
-      const hasAckEvent = await this.hasNotificationAckEvent(notification.id, notification.userDeviceId);
+      const hasAckEvent = await this.hasNotificationAckEvent(
+        notification.id,
+        notification.userDeviceId,
+      );
       if (!hasAckEvent) {
         await this.eventTrackingService.trackNotificationAck(
           userId,
@@ -738,16 +760,17 @@ export class NotificationsService implements OnModuleInit {
     if (existingIds.length === 0) return { deletedIds: [] };
 
     // Get unique message IDs to cancel reminders
-    const messageIds = [...new Set(existing.map((n) => n.message?.id).filter(Boolean))];
+    const messageIds = [
+      ...new Set(existing.map((n) => n.message?.id).filter(Boolean)),
+    ];
 
     // Cancel ALL reminders for these messages (for all users)
     if (this.reminderService && messageIds.length > 0) {
       try {
         let totalCancelled = 0;
         for (const messageId of messageIds) {
-          const cancelledCount = await this.reminderService.cancelRemindersByMessage(
-            messageId,
-          );
+          const cancelledCount =
+            await this.reminderService.cancelRemindersByMessage(messageId);
           totalCancelled += cancelledCount;
         }
         if (totalCancelled > 0) {
@@ -802,7 +825,7 @@ export class NotificationsService implements OnModuleInit {
     notification.receivedAt = new Date();
     notification.userDeviceId = userDeviceId;
 
-    const updated = await this.notificationsRepository.save(notification);
+    await this.notificationsRepository.save(notification);
     this.logger.log(
       `Notification ${id} marked as received by device ${userDeviceId} for user ${userId}`,
     );
@@ -890,7 +913,10 @@ export class NotificationsService implements OnModuleInit {
     // Off = no notifications at all
     if (apnMode === 'Onboard' || apnMode === 'Passthrough') {
       // Check if iOS push service is properly initialized
-      if (apnMode === 'Passthrough' || (this.iosPushService && (this.iosPushService as any).provider)) {
+      if (
+        apnMode === 'Passthrough' ||
+        (this.iosPushService && (this.iosPushService as any).provider)
+      ) {
         services.push({
           devicePlatform: DevicePlatform.IOS,
           service: NotificationServiceType.PUSH,
@@ -907,7 +933,10 @@ export class NotificationsService implements OnModuleInit {
     // Android Platform
     if (firebaseMode === 'Onboard' || firebaseMode === 'Passthrough') {
       // Check if Firebase push service is properly initialized
-      if (firebaseMode === 'Passthrough' || (this.firebasePushService && (this.firebasePushService as any).app)) {
+      if (
+        firebaseMode === 'Passthrough' ||
+        (this.firebasePushService && (this.firebasePushService as any).app)
+      ) {
         services.push({
           devicePlatform: DevicePlatform.ANDROID,
           service: NotificationServiceType.PUSH,
@@ -924,7 +953,10 @@ export class NotificationsService implements OnModuleInit {
     // Web Platform
     if (webMode === 'Onboard' || webMode === 'Passthrough') {
       // Check if Web push service is properly initialized
-      if (webMode === 'Passthrough' || (this.webPushService && (this.webPushService as any).configured)) {
+      if (
+        webMode === 'Passthrough' ||
+        (this.webPushService && (this.webPushService as any).configured)
+      ) {
         services.push({
           devicePlatform: DevicePlatform.WEB,
           service: NotificationServiceType.PUSH,
@@ -986,7 +1018,11 @@ export class NotificationsService implements OnModuleInit {
         // Determine which method was effectively used based on APNs results.
         let sentWith: IosDeliveryStrategy | undefined;
         let payloadSizeInKb: number | undefined;
-        if (res.success && Array.isArray(res.results) && res.results.length > 0) {
+        if (
+          res.success &&
+          Array.isArray(res.results) &&
+          res.results.length > 0
+        ) {
           const results = res.results;
           // 1) Prefer selfDownload if any successful selfDownload attempt exists
           const selfDownloadSuccess = results.find(
@@ -1034,10 +1070,7 @@ export class NotificationsService implements OnModuleInit {
           payloadSizeInKb,
         };
       } catch (error) {
-        this.logger.error(
-          '[passthrough] iOS sendPrebuilt threw error',
-          error,
-        );
+        this.logger.error('[passthrough] iOS sendPrebuilt threw error', error);
         throw error;
       }
     }
@@ -1056,7 +1089,9 @@ export class NotificationsService implements OnModuleInit {
         }
 
         const payloadSizeInKb = Number(
-          (Buffer.byteLength(JSON.stringify(body.payload), 'utf8') / 1024).toFixed(2),
+          (
+            Buffer.byteLength(JSON.stringify(body.payload), 'utf8') / 1024
+          ).toFixed(2),
         );
 
         return {
@@ -1088,7 +1123,9 @@ export class NotificationsService implements OnModuleInit {
         }
 
         const payloadSizeInKb = Number(
-          (Buffer.byteLength(JSON.stringify(body.payload), 'utf8') / 1024).toFixed(2),
+          (
+            Buffer.byteLength(JSON.stringify(body.payload), 'utf8') / 1024
+          ).toFixed(2),
         );
 
         return {
@@ -1098,17 +1135,14 @@ export class NotificationsService implements OnModuleInit {
           payloadSizeInKb,
         };
       } catch (error) {
-        this.logger.error(
-          '[passthrough] Web sendPrebuilt threw error',
-          error,
-        );
+        this.logger.error('[passthrough] Web sendPrebuilt threw error', error);
         throw error;
       }
     }
 
     const message = 'Unsupported platform';
     this.logger.error(
-      `[passthrough] sendPrebuilt failed: ${message} (platform=${body.platform})`,
+      `[passthrough] sendPrebuilt failed: ${message} (platform=${String(body.platform)})`,
     );
     return {
       success: false,
@@ -1116,7 +1150,9 @@ export class NotificationsService implements OnModuleInit {
       platform: body.platform,
       sentAt,
       payloadSizeInKb: Number(
-        (Buffer.byteLength(JSON.stringify(body.payload), 'utf8') / 1024).toFixed(2),
+        (
+          Buffer.byteLength(JSON.stringify(body.payload), 'utf8') / 1024
+        ).toFixed(2),
       ),
     };
   }

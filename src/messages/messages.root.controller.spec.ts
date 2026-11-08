@@ -73,7 +73,11 @@ describe('MessagesRootController', () => {
   };
 
   const mockGraphQLSubscriptionService = {
-    messageCreated: jest.fn().mockReturnValue({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ value: null, done: true }) }) }),
+    messageCreated: jest.fn().mockReturnValue({
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.resolve({ value: null, done: true }),
+      }),
+    }),
   };
 
   const mockMessagesStreamService = {
@@ -100,8 +104,12 @@ describe('MessagesRootController', () => {
         {
           provide: BucketsService,
           useValue: {
-            calculateBucketPermissions: jest.fn().mockResolvedValue({ canWrite: true, canRead: true }),
-            findOne: jest.fn().mockResolvedValue({ id: 'bucket-1', name: 'Test' }),
+            calculateBucketPermissions: jest
+              .fn()
+              .mockResolvedValue({ canWrite: true, canRead: true }),
+            findOne: jest
+              .fn()
+              .mockResolvedValue({ id: 'bucket-1', name: 'Test' }),
           },
         },
         {
@@ -150,7 +158,7 @@ describe('MessagesRootController', () => {
         bucketId: 'bucket-1',
         deliveryType: 'NORMAL' as any,
         attachments: [],
-        attachmentOptions: undefined as any
+        attachmentOptions: undefined as any,
       };
 
       mockMessagesService.create.mockResolvedValue(mockCreateResult);
@@ -189,7 +197,9 @@ describe('MessagesRootController', () => {
         stream: {} as any,
       };
 
-      mockMessagesService.createWithAttachment.mockResolvedValue(mockCreateResult);
+      mockMessagesService.createWithAttachment.mockResolvedValue(
+        mockCreateResult,
+      );
 
       const result = await controller.create(
         'user-1',
@@ -241,7 +251,9 @@ describe('MessagesRootController', () => {
       const payload = { foo: 'bar' };
       const userId = 'user-1';
 
-      mockMessagesService.transformAndCreate.mockResolvedValue(mockCreateResult);
+      mockMessagesService.transformAndCreate.mockResolvedValue(
+        mockCreateResult,
+      );
 
       const result = await controller.transformAndCreate(
         userId,
@@ -250,7 +262,7 @@ describe('MessagesRootController', () => {
         '',
         payload,
         {},
-        { method: 'POST', url: '/transform' }
+        { method: 'POST', url: '/transform' },
       );
 
       expect(result).toEqual(mockCreateResult);
@@ -259,7 +271,7 @@ describe('MessagesRootController', () => {
         payload,
         userId,
         bucketId,
-        {}
+        {},
       );
     });
   });
@@ -280,7 +292,7 @@ describe('MessagesRootController', () => {
         '',
         templateData,
         {},
-        {}
+        {},
       );
 
       expect(result).toEqual(mockCreateResult);

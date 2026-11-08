@@ -10,11 +10,19 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Response } from 'express';
 import { AdminOnlyGuard } from '../auth/guards/admin-only.guard';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { ServerSetting, ServerSettingType } from '../entities/server-setting.entity';
+import {
+  ServerSetting,
+  ServerSettingType,
+} from '../entities/server-setting.entity';
 import { BackupInfoDto, UpdateServerSettingDto } from './dto';
 import { BackupResult, ServerManagerService } from './server-manager.service';
 import { ServerSettingsService } from './server-settings.service';
@@ -30,7 +38,7 @@ export class ServerManagerController {
     private readonly serverManagerService: ServerManagerService,
     private readonly serverSettingsService: ServerSettingsService,
     private readonly logStorageService: LogStorageService,
-  ) { }
+  ) {}
 
   @Get('backups')
   @ApiOperation({ summary: 'List all database backups' })
@@ -53,8 +61,12 @@ export class ServerManagerController {
     status: 404,
     description: 'Backup file not found',
   })
-  async downloadBackup(@Param('filename') filename: string, @Res() res: any): Promise<void> {
-    const filePath = await this.serverManagerService.getBackupFilePath(filename);
+  async downloadBackup(
+    @Param('filename') filename: string,
+    @Res() res: any,
+  ): Promise<void> {
+    const filePath =
+      await this.serverManagerService.getBackupFilePath(filename);
     res.download(filePath, filename);
   }
 
@@ -144,7 +156,13 @@ export class ServerManagerController {
     type: [ServerSetting],
   })
   async batchUpdateSettings(
-    @Body() settings: Array<{ configType: ServerSettingType; valueText?: string | null; valueBool?: boolean | null; valueNumber?: number | null }>,
+    @Body()
+    settings: Array<{
+      configType: ServerSettingType;
+      valueText?: string | null;
+      valueBool?: boolean | null;
+      valueNumber?: number | null;
+    }>,
   ): Promise<ServerSetting[]> {
     return this.serverSettingsService.batchUpdateSettings(settings);
   }
@@ -211,7 +229,7 @@ export class ServerManagerController {
   async downloadAllLogs(@Res() res: Response): Promise<void> {
     const jsonContent = await this.logStorageService.getAllLogsAsJson();
     const filename = `logs-${new Date().toISOString().split('T')[0]}.json`;
-    
+
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(jsonContent);
@@ -235,7 +253,8 @@ export class ServerManagerController {
       await this.logStorageService.cleanupOldLogs();
       return {
         success: true,
-        message: 'Log cleanup completed successfully. Check console for details.',
+        message:
+          'Log cleanup completed successfully. Check console for details.',
       };
     } catch (error) {
       return {
@@ -244,5 +263,4 @@ export class ServerManagerController {
       };
     }
   }
-
 }

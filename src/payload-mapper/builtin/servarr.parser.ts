@@ -158,7 +158,9 @@ export class ServarrParser implements IBuiltinParser {
   }
 
   async validate(payload: any, options?: ParserOptions): Promise<boolean> {
-    return new Promise(resolve => resolve(this.syncValidate(payload, options)));
+    return new Promise((resolve) =>
+      resolve(this.syncValidate(payload, options)),
+    );
   }
 
   private syncValidate(payload: any, options?: ParserOptions): boolean {
@@ -194,11 +196,17 @@ export class ServarrParser implements IBuiltinParser {
     return true;
   }
 
-  async parse(payload: ServarrPayload, options?: ParserOptions): Promise<CreateMessageDto> {
-    return new Promise(resolve => resolve(this.syncParse(payload, options)));
+  async parse(
+    payload: ServarrPayload,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
+    return new Promise((resolve) => resolve(this.syncParse(payload, options)));
   }
 
-  private syncParse(payload: ServarrPayload, options?: ParserOptions): CreateMessageDto {
+  private syncParse(
+    payload: ServarrPayload,
+    options?: ParserOptions,
+  ): CreateMessageDto {
     const eventType = this.extractEventType(payload);
     const mediaInfo = this.extractMediaInfo(payload);
     const releaseInfo = this.extractReleaseInfo(payload);

@@ -179,7 +179,7 @@ describe('WebPushService', () => {
     it('should use VAPID subject from ServerSettings', async () => {
       // Test verifies that the service correctly uses the VAPID subject from ServerSettings
       // The mock already returns 'test-vapid-subject' as configured in beforeEach
-      
+
       const deviceData = {
         endpoint: 'https://fcm.googleapis.com/fcm/send/test-endpoint',
         p256dh: 'test_p256dh_key',

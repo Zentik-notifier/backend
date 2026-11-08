@@ -3,7 +3,6 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Permission, ResourceType } from 'src/auth/dto/auth.dto';
@@ -35,7 +34,7 @@ export class EntityPermissionService {
     private userBucketRepository: Repository<UserBucket>,
     private usersService: UsersService,
     private eventTrackingService: EventTrackingService,
-  ) { }
+  ) {}
 
   /**
    * Check if user has required permissions for a resource
@@ -148,7 +147,6 @@ export class EntityPermissionService {
       permission.permissions.includes(reqPerm),
     );
   }
-
 
   private async createUserBucketIfNeeded(
     resourceType: ResourceType,
@@ -479,7 +477,12 @@ export class EntityPermissionService {
         userId,
         resourceType,
         resourceId,
-        [Permission.READ, Permission.WRITE, Permission.DELETE, Permission.ADMIN],
+        [
+          Permission.READ,
+          Permission.WRITE,
+          Permission.DELETE,
+          Permission.ADMIN,
+        ],
       );
 
       if (hasAnyAccess) {
@@ -487,7 +490,8 @@ export class EntityPermissionService {
       }
 
       // Check if it's a public bucket
-      const bucketRepo = this.entityPermissionRepository.manager.getRepository('Bucket');
+      const bucketRepo =
+        this.entityPermissionRepository.manager.getRepository('Bucket');
       const bucket = await bucketRepo.findOne({
         where: { id: resourceId },
         select: ['isPublic', 'isAdmin'],
@@ -538,7 +542,9 @@ export class EntityPermissionService {
 
       case ResourceType.EXTERNAL_NOTIFY_SYSTEM:
         const systemRepo =
-          this.entityPermissionRepository.manager.getRepository('ExternalNotifySystem');
+          this.entityPermissionRepository.manager.getRepository(
+            'ExternalNotifySystem',
+          );
         const system = await systemRepo.findOne({
           where: { id: resourceId },
           relations: ['user'],
@@ -689,7 +695,9 @@ export class EntityPermissionService {
   /**
    * Save a permission record
    */
-  async savePermission(permission: EntityPermission): Promise<EntityPermission> {
+  async savePermission(
+    permission: EntityPermission,
+  ): Promise<EntityPermission> {
     return this.entityPermissionRepository.save(permission);
   }
 }

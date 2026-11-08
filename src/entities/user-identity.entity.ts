@@ -1,6 +1,15 @@
 import { Field, ID, ObjectType } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
-import { Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique, UpdateDateColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  Unique,
+  UpdateDateColumn,
+} from 'typeorm';
 import { User } from './user.entity';
 import { OAuthProviderType } from './oauth-provider.entity';
 
@@ -27,13 +36,21 @@ export class UserIdentity {
   avatarUrl?: string | null;
 
   @Field(() => String, { nullable: true })
-  @ApiProperty({ required: false, description: 'Serialized provider metadata (JSON string)' })
+  @ApiProperty({
+    required: false,
+    description: 'Serialized provider metadata (JSON string)',
+  })
   @Column({ type: 'text', nullable: true })
   metadata?: string | null;
 
   @Field(() => OAuthProviderType, { nullable: true })
   @ApiProperty({ enum: OAuthProviderType, required: false })
-  @Column({ type: 'enum', enum: OAuthProviderType, enumName: 'oauth_provider_type_enum', nullable: true })
+  @Column({
+    type: 'enum',
+    enum: OAuthProviderType,
+    enumName: 'oauth_provider_type_enum',
+    nullable: true,
+  })
   providerType?: OAuthProviderType | null;
 
   @Field(() => User)

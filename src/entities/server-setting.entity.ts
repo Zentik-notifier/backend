@@ -14,7 +14,7 @@ export enum ServerSettingType {
   JwtRefreshTokenExpiration = 'JwtRefreshTokenExpiration',
   JwtSecret = 'JwtSecret',
   JwtRefreshSecret = 'JwtRefreshSecret',
-  
+
   // APN Push
   ApnPush = 'ApnPush',
   ApnKeyId = 'ApnKeyId',
@@ -22,24 +22,24 @@ export enum ServerSettingType {
   ApnPrivateKeyPath = 'ApnPrivateKeyPath',
   ApnBundleId = 'ApnBundleId',
   ApnProduction = 'ApnProduction',
-  
+
   // Firebase Push
   FirebasePush = 'FirebasePush',
   FirebaseProjectId = 'FirebaseProjectId',
   FirebasePrivateKey = 'FirebasePrivateKey',
   FirebaseClientEmail = 'FirebaseClientEmail',
-  
+
   // Web Push
   WebPush = 'WebPush',
   VapidSubject = 'VapidSubject',
-  
+
   // Push Passthrough
   PushNotificationsPassthroughServer = 'PushNotificationsPassthroughServer',
   PushPassthroughToken = 'PushPassthroughToken',
-  
+
   // Changelog
   ChangelogRemoteServer = 'ChangelogRemoteServer',
-  
+
   // Attachments
   AttachmentsEnabled = 'AttachmentsEnabled',
   AttachmentsStoragePath = 'AttachmentsStoragePath',
@@ -47,21 +47,21 @@ export enum ServerSettingType {
   AttachmentsAllowedMimeTypes = 'AttachmentsAllowedMimeTypes',
   AttachmentsDeleteJobEnabled = 'AttachmentsDeleteJobEnabled',
   AttachmentsMaxAge = 'AttachmentsMaxAge',
-  
+
   // Backup
   BackupEnabled = 'BackupEnabled',
   BackupExecuteOnStart = 'BackupExecuteOnStart',
   BackupStoragePath = 'BackupStoragePath',
   BackupMaxToKeep = 'BackupMaxToKeep',
   BackupCronJob = 'BackupCronJob',
-  
+
   // Server Files
   ServerFilesDirectory = 'ServerFilesDirectory',
-  
+
   // Messages
   MessagesMaxAge = 'MessagesMaxAge',
   MessagesDeleteJobEnabled = 'MessagesDeleteJobEnabled',
-  
+
   // Email
   EmailEnabled = 'EmailEnabled',
   EmailType = 'EmailType',
@@ -73,7 +73,7 @@ export enum ServerSettingType {
   EmailFrom = 'EmailFrom',
   EmailFromName = 'EmailFromName',
   ResendApiKey = 'ResendApiKey',
-  
+
   // Rate Limiting
   RateLimitTrustProxyEnabled = 'RateLimitTrustProxyEnabled',
   RateLimitForwardHeader = 'RateLimitForwardHeader',
@@ -82,34 +82,34 @@ export enum ServerSettingType {
   RateLimitBlockMs = 'RateLimitBlockMs',
   RateLimitMessagesRps = 'RateLimitMessagesRps',
   RateLimitMessagesTtlMs = 'RateLimitMessagesTtlMs',
-  
+
   // CORS
   CorsOrigin = 'CorsOrigin',
   CorsCredentials = 'CorsCredentials',
-  
+
   // Logging
   LogLevel = 'LogLevel',
   LogRetentionDays = 'LogRetentionDays',
   LogStorageDirectory = 'LogStorageDirectory',
   StoreLogsOnFs = 'StoreLogsOnFs',
-  
+
   // Prometheus Metrics
   PrometheusEnabled = 'PrometheusEnabled',
-  
+
   // UI / Features
   IconUploaderEnabled = 'IconUploaderEnabled',
-  
+
   // Registration
   LocalRegistrationEnabled = 'LocalRegistrationEnabled',
   SocialRegistrationEnabled = 'SocialRegistrationEnabled',
   SocialLoginEnabled = 'SocialLoginEnabled',
-  
+
   // Stable server identifier (UUID generated at bootstrap)
   ServerStableIdentifier = 'ServerStableIdentifier',
-  
+
   // System Access Token Requests
   EnableSystemTokenRequests = 'EnableSystemTokenRequests',
-  
+
   // System Access Token Usage Tracking
   SystemTokenUsageStats = 'SystemTokenUsageStats',
 

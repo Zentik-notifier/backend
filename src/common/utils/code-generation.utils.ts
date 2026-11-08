@@ -22,4 +22,3 @@ export function isMagicCode(bucketId: string): boolean {
   const isLikelyMagicCode = !isValidUuid && /^[0-9a-fA-F]{8}$/.test(bucketId);
   return isLikelyMagicCode;
 }
-

@@ -131,14 +131,24 @@ export class ExpoParser implements IBuiltinParser {
     // Verify signature if provided in headers
     const signature = options?.headers?.['expo-signature'];
     if (signature) {
-      const isValidSignature = await this.verifySignature(payload, signature, options);
+      const isValidSignature = await this.verifySignature(
+        payload,
+        signature,
+        options,
+      );
       if (!isValidSignature) {
         return false;
       }
     }
 
     // Check for required fields
-    if (!payload.id || !payload.accountName || !payload.projectName || !payload.platform || !payload.status) {
+    if (
+      !payload.id ||
+      !payload.accountName ||
+      !payload.projectName ||
+      !payload.platform ||
+      !payload.status
+    ) {
       return false;
     }
 
@@ -146,13 +156,20 @@ export class ExpoParser implements IBuiltinParser {
     const validPlatforms = ['ios', 'android'];
     const validStatuses = ['finished', 'errored', 'canceled'];
 
-    if (!validPlatforms.includes(payload.platform) || !validStatuses.includes(payload.status)) {
+    if (
+      !validPlatforms.includes(payload.platform) ||
+      !validStatuses.includes(payload.status)
+    ) {
       return false;
     }
 
     // Must have either build or submit specific fields
-    const hasBuildFields = payload.buildDetailsPageUrl || payload.metadata || payload.metrics;
-    const hasSubmitFields = payload.submissionDetailsPageUrl || payload.archiveUrl || payload.submissionInfo;
+    const hasBuildFields =
+      payload.buildDetailsPageUrl || payload.metadata || payload.metrics;
+    const hasSubmitFields =
+      payload.submissionDetailsPageUrl ||
+      payload.archiveUrl ||
+      payload.submissionInfo;
 
     if (!hasBuildFields && !hasSubmitFields) {
       return false;
@@ -161,11 +178,18 @@ export class ExpoParser implements IBuiltinParser {
     return true;
   }
 
-  async parse(payload: ExpoWebhookPayload, options?: ParserOptions): Promise<CreateMessageDto> {
+  async parse(
+    payload: ExpoWebhookPayload,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
     // Verify signature if provided in headers
     const signature = options?.headers?.['expo-signature'];
     if (signature) {
-      const isValidSignature = await this.verifySignature(payload, signature, options);
+      const isValidSignature = await this.verifySignature(
+        payload,
+        signature,
+        options,
+      );
       if (!isValidSignature) {
         throw new Error('Invalid webhook signature');
       }
@@ -187,7 +211,8 @@ export class ExpoParser implements IBuiltinParser {
   private extractEventType(payload: ExpoWebhookPayload): string {
     // Determine if it's a build or submit event
     const isBuildEvent = !!payload.buildDetailsPageUrl || !!payload.metadata;
-    const isSubmitEvent = !!payload.submissionDetailsPageUrl || !!payload.archiveUrl;
+    const isSubmitEvent =
+      !!payload.submissionDetailsPageUrl || !!payload.archiveUrl;
 
     if (isBuildEvent) {
       return `eas_build_${payload.status}`;
@@ -231,7 +256,10 @@ export class ExpoParser implements IBuiltinParser {
     return `${platformIcon} ${statusIcon} EAS ${this.capitalizeFirst(payload.status)}`;
   }
 
-  private getNotificationSubtitle(eventType: string, payload: ExpoWebhookPayload): string {
+  private getNotificationSubtitle(
+    eventType: string,
+    payload: ExpoWebhookPayload,
+  ): string {
     const eventInfo = this.extractEventInfo(payload);
 
     if (eventInfo.type === 'build') {
@@ -323,7 +351,10 @@ export class ExpoParser implements IBuiltinParser {
     return message.trim();
   }
 
-  private getEventPriority(eventType: string, payload: ExpoWebhookPayload): NotificationDeliveryType {
+  private getEventPriority(
+    eventType: string,
+    payload: ExpoWebhookPayload,
+  ): NotificationDeliveryType {
     switch (payload.status) {
       case 'errored':
         return NotificationDeliveryType.CRITICAL;
@@ -336,20 +367,28 @@ export class ExpoParser implements IBuiltinParser {
     }
   }
 
-  private extractAttachments(payload: ExpoWebhookPayload): NotificationAttachmentDto[] {
+  private extractAttachments(
+    payload: ExpoWebhookPayload,
+  ): NotificationAttachmentDto[] {
     // EAS webhooks don't typically include attachments, but we can add build artifacts if available
     const attachments: NotificationAttachmentDto[] = [];
 
     if (payload.status === 'finished' && payload.artifacts?.buildUrl) {
       // For Android builds, we might want to include the APK/AAB
-      if (payload.platform === 'android' && payload.artifacts.buildUrl.endsWith('.apk')) {
+      if (
+        payload.platform === 'android' &&
+        payload.artifacts.buildUrl.endsWith('.apk')
+      ) {
         attachments.push({
           url: payload.artifacts.buildUrl,
           mediaType: MediaType.ICON, // Using ICON as it's not a media file but a binary
           name: `${payload.projectName} Android APK`,
           saveOnServer: false,
         });
-      } else if (payload.platform === 'ios' && payload.artifacts.buildUrl.endsWith('.ipa')) {
+      } else if (
+        payload.platform === 'ios' &&
+        payload.artifacts.buildUrl.endsWith('.ipa')
+      ) {
         attachments.push({
           url: payload.artifacts.buildUrl,
           mediaType: MediaType.ICON, // Using ICON as it's not a media file but a binary
@@ -396,15 +435,23 @@ export class ExpoParser implements IBuiltinParser {
   /**
    * Verifica la firma HMAC-SHA1 del payload utilizzando la chiave dalle user settings
    */
-  private async verifySignature(payload: any, signature: string, options?: ParserOptions): Promise<boolean> {
+  private async verifySignature(
+    payload: any,
+    signature: string,
+    options?: ParserOptions,
+  ): Promise<boolean> {
     if (!options?.userId) {
       return true; // Se non c'è userId, saltiamo la verifica
     }
 
     try {
       // Recupera la chiave ExpoKey dall'utente
-      const userSettings = await this.usersService.getUserSettings(options.userId);
-      const expoKeySetting = userSettings.find(setting => setting.configType === UserSettingType.ExpoKey);
+      const userSettings = await this.usersService.getUserSettings(
+        options.userId,
+      );
+      const expoKeySetting = userSettings.find(
+        (setting) => setting.configType === UserSettingType.ExpoKey,
+      );
 
       if (!expoKeySetting?.valueText) {
         return true; // Se non c'è chiave configurata, consideriamo valido (comportamento legacy)

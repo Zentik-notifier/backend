@@ -160,21 +160,27 @@ describe('AuthService', () => {
         {
           provide: ServerSettingsService,
           useValue: {
-            getSettingByType: jest.fn().mockImplementation((configType: ServerSettingType) => {
-              if (configType === ServerSettingType.JwtAccessTokenExpiration) {
-                return Promise.resolve({ valueText: '15m' });
-              }
-              if (configType === ServerSettingType.JwtRefreshTokenExpiration) {
+            getSettingByType: jest
+              .fn()
+              .mockImplementation((configType: ServerSettingType) => {
+                if (configType === ServerSettingType.JwtAccessTokenExpiration) {
+                  return Promise.resolve({ valueText: '15m' });
+                }
+                if (
+                  configType === ServerSettingType.JwtRefreshTokenExpiration
+                ) {
+                  return Promise.resolve({ valueText: '7d' });
+                }
+                if (configType === ServerSettingType.JwtSecret) {
+                  return Promise.resolve({ valueText: 'test-jwt-secret' });
+                }
+                if (configType === ServerSettingType.JwtRefreshSecret) {
+                  return Promise.resolve({
+                    valueText: 'test-jwt-refresh-secret',
+                  });
+                }
                 return Promise.resolve({ valueText: '7d' });
-              }
-              if (configType === ServerSettingType.JwtSecret) {
-                return Promise.resolve({ valueText: 'test-jwt-secret' });
-              }
-              if (configType === ServerSettingType.JwtRefreshSecret) {
-                return Promise.resolve({ valueText: 'test-jwt-refresh-secret' });
-              }
-              return Promise.resolve({ valueText: '7d' });
-            }),
+              }),
             getBooleanValue: jest.fn().mockResolvedValue(true),
           },
         },

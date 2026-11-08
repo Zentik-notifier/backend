@@ -36,5 +36,3 @@ export class SessionCleanupScheduler {
     return { deletedSessions: deleted };
   }
 }
-
-

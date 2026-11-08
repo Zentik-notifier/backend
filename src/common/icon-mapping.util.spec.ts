@@ -12,21 +12,39 @@ import {
 describe('IconMappingUtil', () => {
   describe('getIconForPlatform', () => {
     it('should return iOS SF Symbol for iOS platform', () => {
-      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.IOS)).toBe('bell.fill');
-      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.IOS)).toBe('heart.fill');
-      expect(getIconForPlatform(ZentikIcon.STAR, DevicePlatform.IOS)).toBe('star.fill');
+      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.IOS)).toBe(
+        'bell.fill',
+      );
+      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.IOS)).toBe(
+        'heart.fill',
+      );
+      expect(getIconForPlatform(ZentikIcon.STAR, DevicePlatform.IOS)).toBe(
+        'star.fill',
+      );
     });
 
     it('should return emoji for web platform', () => {
-      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.WEB)).toBe('🔔');
-      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.WEB)).toBe('❤️');
-      expect(getIconForPlatform(ZentikIcon.HOME, DevicePlatform.WEB)).toBe('🏠');
+      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.WEB)).toBe(
+        '🔔',
+      );
+      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.WEB)).toBe(
+        '❤️',
+      );
+      expect(getIconForPlatform(ZentikIcon.HOME, DevicePlatform.WEB)).toBe(
+        '🏠',
+      );
     });
 
     it('should return emoji for android platform', () => {
-      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.ANDROID)).toBe('🔔');
-      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.ANDROID)).toBe('❤️');
-      expect(getIconForPlatform(ZentikIcon.STAR, DevicePlatform.ANDROID)).toBe('⭐');
+      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.ANDROID)).toBe(
+        '🔔',
+      );
+      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.ANDROID)).toBe(
+        '❤️',
+      );
+      expect(getIconForPlatform(ZentikIcon.STAR, DevicePlatform.ANDROID)).toBe(
+        '⭐',
+      );
     });
   });
 
@@ -132,34 +150,64 @@ describe('IconMappingUtil', () => {
 
   describe('Common use cases', () => {
     it('should handle notification bell icons across platforms', () => {
-      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.IOS)).toBe('bell.fill');
-      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.WEB)).toBe('🔔');
-      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.ANDROID)).toBe('🔔');
+      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.IOS)).toBe(
+        'bell.fill',
+      );
+      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.WEB)).toBe(
+        '🔔',
+      );
+      expect(getIconForPlatform(ZentikIcon.BELL, DevicePlatform.ANDROID)).toBe(
+        '🔔',
+      );
     });
 
     it('should handle status icons across platforms', () => {
-      expect(getIconForPlatform(ZentikIcon.CHECKMARK, DevicePlatform.ANDROID)).toBe('✅');
-      expect(getIconForPlatform(ZentikIcon.XMARK, DevicePlatform.ANDROID)).toBe('❌');
-      expect(getIconForPlatform(ZentikIcon.EXCLAMATION, DevicePlatform.ANDROID)).toBe('⚠️');
-      expect(getIconForPlatform(ZentikIcon.INFO, DevicePlatform.ANDROID)).toBe('ℹ️');
+      expect(
+        getIconForPlatform(ZentikIcon.CHECKMARK, DevicePlatform.ANDROID),
+      ).toBe('✅');
+      expect(getIconForPlatform(ZentikIcon.XMARK, DevicePlatform.ANDROID)).toBe(
+        '❌',
+      );
+      expect(
+        getIconForPlatform(ZentikIcon.EXCLAMATION, DevicePlatform.ANDROID),
+      ).toBe('⚠️');
+      expect(getIconForPlatform(ZentikIcon.INFO, DevicePlatform.ANDROID)).toBe(
+        'ℹ️',
+      );
     });
 
     it('should handle social icons across platforms', () => {
-      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.IOS)).toBe('heart.fill');
-      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.WEB)).toBe('❤️');
-      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.ANDROID)).toBe('❤️');
+      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.IOS)).toBe(
+        'heart.fill',
+      );
+      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.WEB)).toBe(
+        '❤️',
+      );
+      expect(getIconForPlatform(ZentikIcon.HEART, DevicePlatform.ANDROID)).toBe(
+        '❤️',
+      );
 
-      expect(getIconForPlatform(ZentikIcon.STAR, DevicePlatform.ANDROID)).toBe('⭐');
-      expect(getIconForPlatform(ZentikIcon.PERSON, DevicePlatform.ANDROID)).toBe('👤');
+      expect(getIconForPlatform(ZentikIcon.STAR, DevicePlatform.ANDROID)).toBe(
+        '⭐',
+      );
+      expect(
+        getIconForPlatform(ZentikIcon.PERSON, DevicePlatform.ANDROID),
+      ).toBe('👤');
     });
 
     it('should handle technology icons across platforms', () => {
-      expect(getIconForPlatform(ZentikIcon.PHONE_MOBILE, DevicePlatform.ANDROID)).toBe(
-        '📱',
+      expect(
+        getIconForPlatform(ZentikIcon.PHONE_MOBILE, DevicePlatform.ANDROID),
+      ).toBe('📱');
+      expect(
+        getIconForPlatform(ZentikIcon.LAPTOP, DevicePlatform.ANDROID),
+      ).toBe('💻');
+      expect(getIconForPlatform(ZentikIcon.WIFI, DevicePlatform.ANDROID)).toBe(
+        '📶',
       );
-      expect(getIconForPlatform(ZentikIcon.LAPTOP, DevicePlatform.ANDROID)).toBe('💻');
-      expect(getIconForPlatform(ZentikIcon.WIFI, DevicePlatform.ANDROID)).toBe('📶');
-      expect(getIconForPlatform(ZentikIcon.BOLT, DevicePlatform.ANDROID)).toBe('⚡');
+      expect(getIconForPlatform(ZentikIcon.BOLT, DevicePlatform.ANDROID)).toBe(
+        '⚡',
+      );
     });
   });
 });

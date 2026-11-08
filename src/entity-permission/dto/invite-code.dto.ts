@@ -1,6 +1,13 @@
 import { Field, InputType, Int, ObjectType } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsArray, IsEnum, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import {
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Min,
+} from 'class-validator';
 import { Permission, ResourceType } from '../../auth/dto/auth.dto';
 
 @InputType()
@@ -21,7 +28,10 @@ export class CreateInviteCodeInput {
   @IsEnum(Permission, { each: true })
   permissions: Permission[];
 
-  @Field(() => String, { nullable: true, description: 'Expiration date (ISO string)' })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Expiration date (ISO string)',
+  })
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
@@ -42,14 +52,20 @@ export class UpdateInviteCodeInput {
   @IsString()
   id: string;
 
-  @Field(() => [String], { nullable: true, description: 'Permissions to grant' })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Permissions to grant',
+  })
   @ApiProperty({ enum: Permission, isArray: true, required: false })
   @IsOptional()
   @IsArray()
   @IsEnum(Permission, { each: true })
   permissions?: Permission[];
 
-  @Field(() => String, { nullable: true, description: 'Expiration date (ISO string)' })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Expiration date (ISO string)',
+  })
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
@@ -76,16 +92,27 @@ export class InviteCodeRedemptionResult {
   @Field(() => Boolean, { description: 'Whether redemption was successful' })
   success: boolean;
 
-  @Field(() => String, { nullable: true, description: 'Error message if redemption failed' })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Error message if redemption failed',
+  })
   error?: string;
 
-  @Field(() => String, { nullable: true, description: 'Resource type that was granted access to' })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Resource type that was granted access to',
+  })
   resourceType?: ResourceType;
 
-  @Field(() => String, { nullable: true, description: 'Resource ID that was granted access to' })
+  @Field(() => String, {
+    nullable: true,
+    description: 'Resource ID that was granted access to',
+  })
   resourceId?: string;
 
-  @Field(() => [String], { nullable: true, description: 'Permissions that were granted' })
+  @Field(() => [String], {
+    nullable: true,
+    description: 'Permissions that were granted',
+  })
   permissions?: Permission[];
 }
-

@@ -7,7 +7,10 @@ import {
 import { Reflector } from '@nestjs/core';
 import { GqlExecutionContext } from '@nestjs/graphql';
 import { AccessTokenScope, canCreateMessageInBucket } from '../dto/auth.dto';
-import { SCOPES_KEY, SCOPE_RESOURCE_PARAM_KEY } from '../decorators/require-scopes.decorator';
+import {
+  SCOPES_KEY,
+  SCOPE_RESOURCE_PARAM_KEY,
+} from '../decorators/require-scopes.decorator';
 
 /**
  * Guard to validate access token scopes for message bucket creation
@@ -83,17 +86,13 @@ export class ScopesGuard implements CanActivate {
     if (requiredScopes.includes(AccessTokenScope.WATCH)) {
       // Check if token has WATCH scope
       if (!tokenScopes.includes(AccessTokenScope.WATCH)) {
-        throw new ForbiddenException(
-          'Access token does not have WATCH scope',
-        );
+        throw new ForbiddenException('Access token does not have WATCH scope');
       }
 
       return true;
     }
 
-    throw new ForbiddenException(
-      `Access token does not have required scopes`,
-    );
+    throw new ForbiddenException(`Access token does not have required scopes`);
   }
 
   private getParams(context: ExecutionContext): any {
@@ -103,7 +102,7 @@ export class ScopesGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest();
-    
+
     // Check both params and body for bucket ID
     return {
       ...request.params,
@@ -128,4 +127,3 @@ export class ScopesGuard implements CanActivate {
     return context.switchToHttp().getRequest();
   }
 }
-

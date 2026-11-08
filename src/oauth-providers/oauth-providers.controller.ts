@@ -103,7 +103,8 @@ export class OAuthProvidersController {
   @ApiOperation({ summary: 'Get OAuth provider by key/type (Admin only)' })
   @ApiParam({
     name: 'key',
-    description: 'OAuth provider key (lowercased type, es. github, google, discord, apple)',
+    description:
+      'OAuth provider key (lowercased type, es. github, google, discord, apple)',
   })
   @ApiResponse({
     status: 200,
@@ -116,9 +117,7 @@ export class OAuthProvidersController {
     description: 'Forbidden - Admin access required',
   })
   @ApiResponse({ status: 404, description: 'OAuth provider not found' })
-  async findByProviderId(
-    @Param('key') key: string,
-  ): Promise<OAuthProvider> {
+  async findByProviderId(@Param('key') key: string): Promise<OAuthProvider> {
     this.logger.log(`Fetching OAuth provider by key: ${key}`);
     const provider = await this.oauthProvidersService.findByProviderId(key);
     if (!provider) {
@@ -238,9 +237,12 @@ export class OAuthProvidersController {
 
   private getProviderKey(provider: OAuthProvider): string {
     let providerKey = String(provider.type || '').toLowerCase();
-    
+
     // For custom providers, use customTypeId from additionalConfig if available
-    if (provider.type === OAuthProviderType.CUSTOM && provider.additionalConfig) {
+    if (
+      provider.type === OAuthProviderType.CUSTOM &&
+      provider.additionalConfig
+    ) {
       try {
         const config = JSON.parse(provider.additionalConfig);
         if (config.customTypeId) {
@@ -250,7 +252,7 @@ export class OAuthProvidersController {
         // If parsing fails, fall back to default behavior
       }
     }
-    
+
     return providerKey;
   }
 }

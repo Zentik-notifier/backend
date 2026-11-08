@@ -24,4 +24,3 @@ export enum UserSettingType {
 }
 
 registerEnumType(UserSettingType, { name: 'UserSettingType' });
-

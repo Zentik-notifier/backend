@@ -25,12 +25,15 @@ export class AttachmentsService {
     @InjectRepository(Attachment)
     private readonly attachmentsRepository: Repository<Attachment>,
     private readonly serverSettingsService: ServerSettingsService,
-  ) { }
+  ) {}
 
   private async getStoragePath(): Promise<string> {
     const storagePath =
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.AttachmentsStoragePath))?.valueText ||
-      './storage/attachments';
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.AttachmentsStoragePath,
+        )
+      )?.valueText || './storage/attachments';
     await mkdir(storagePath, { recursive: true });
     return storagePath;
   }
@@ -88,7 +91,11 @@ export class AttachmentsService {
 
     // Validate file size
     const maxFileSize =
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.AttachmentsMaxFileSize))?.valueNumber || 10485760;
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.AttachmentsMaxFileSize,
+        )
+      )?.valueNumber || 10485760;
     if (file.size > maxFileSize) {
       throw new BadRequestException(
         `File size exceeds maximum allowed size of ${maxFileSize} bytes`,
@@ -96,16 +103,19 @@ export class AttachmentsService {
     }
 
     // Validate MIME type
-    const allowedMimeTypes = (await this.serverSettingsService.getSettingByType(ServerSettingType.AttachmentsAllowedMimeTypes))?.valueText
-      ?.split(',') || [
-        'image/*',
-        'video/*',
-        'audio/*',
-        'application/*',
-      ];
+    const allowedMimeTypes = (
+      await this.serverSettingsService.getSettingByType(
+        ServerSettingType.AttachmentsAllowedMimeTypes,
+      )
+    )?.valueText?.split(',') || [
+      'image/*',
+      'video/*',
+      'audio/*',
+      'application/*',
+    ];
 
     // Check if mime type is allowed (supports wildcards like image/*)
-    const isAllowed = allowedMimeTypes.some(allowedType => {
+    const isAllowed = allowedMimeTypes.some((allowedType) => {
       if (allowedType.endsWith('/*')) {
         const prefix = allowedType.slice(0, -2);
         return file.mimetype.startsWith(prefix + '/');
@@ -216,7 +226,9 @@ export class AttachmentsService {
             return;
           }
 
-          this.logger.log(`Following redirect ${statusCode} to: ${redirectUrl}`);
+          this.logger.log(
+            `Following redirect ${statusCode} to: ${redirectUrl}`,
+          );
 
           // Recursively follow the redirect
           try {
@@ -227,7 +239,7 @@ export class AttachmentsService {
             );
             resolve(buffer);
           } catch (error) {
-            reject(error);
+            reject(error instanceof Error ? error : new Error(String(error)));
           }
           return;
         }
@@ -275,10 +287,12 @@ export class AttachmentsService {
         response.on('end', () => {
           try {
             const buffer = Buffer.concat(chunks);
-            this.logger.log(`Download completed - Received ${buffer.length} bytes`);
+            this.logger.log(
+              `Download completed - Received ${buffer.length} bytes`,
+            );
             resolve(buffer);
           } catch (error) {
-            reject(error);
+            reject(error instanceof Error ? error : new Error(String(error)));
           }
         });
 
@@ -290,13 +304,15 @@ export class AttachmentsService {
 
       request.on('error', (error) => {
         this.logger.error(`Request error for ${url}:`, error);
-        this.logger.error(`Error details: ${JSON.stringify({
-          message: error.message,
-          code: (error as any).code,
-          errno: (error as any).errno,
-          syscall: (error as any).syscall,
-          hostname: (error as any).hostname,
-        })}`);
+        this.logger.error(
+          `Error details: ${JSON.stringify({
+            message: error.message,
+            code: (error as any).code,
+            errno: (error as any).errno,
+            syscall: (error as any).syscall,
+            hostname: (error as any).hostname,
+          })}`,
+        );
         reject(
           new BadRequestException(`Failed to download file: ${error.message}`),
         );
@@ -316,8 +332,11 @@ export class AttachmentsService {
 
       // Load max file size before downloading
       const maxFileSize =
-        (await this.serverSettingsService.getSettingByType(ServerSettingType.AttachmentsMaxFileSize))?.valueNumber ||
-        10485760; // 10MB default
+        (
+          await this.serverSettingsService.getSettingByType(
+            ServerSettingType.AttachmentsMaxFileSize,
+          )
+        )?.valueNumber || 10485760; // 10MB default
 
       // Use the common download helper with redirect support
       const buffer = await this.downloadFromUrlWithRedirects(url, maxFileSize);
@@ -354,17 +373,18 @@ export class AttachmentsService {
 
       // Load max file size
       const maxFileSize =
-        (await this.serverSettingsService.getSettingByType(ServerSettingType.AttachmentsMaxFileSize))?.valueNumber ||
-        10485760;
+        (
+          await this.serverSettingsService.getSettingByType(
+            ServerSettingType.AttachmentsMaxFileSize,
+          )
+        )?.valueNumber || 10485760;
 
       // Use the common download helper with redirect support
       const buffer = await this.downloadFromUrlWithRedirects(url, maxFileSize);
 
       // Get filename from URL if not provided
       const finalFilename =
-        filename ||
-        urlObj.pathname.split('/').pop() ||
-        'downloaded_file';
+        filename || urlObj.pathname.split('/').pop() || 'downloaded_file';
 
       // Generate unique attachment ID
       const attachmentId = uuidv4();
@@ -381,7 +401,11 @@ export class AttachmentsService {
           finalMediaType = MediaType.VIDEO;
         } else if (finalFilename.match(/\.(mp3|wav|ogg|m4a)$/i)) {
           finalMediaType = MediaType.AUDIO;
-        } else if (finalFilename.match(/\.(pdf|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|odg|odf|odc|odi|odb|odm|xml|json|rtf)$/i)) {
+        } else if (
+          finalFilename.match(
+            /\.(pdf|doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|odg|odf|odc|odi|odb|odm|xml|json|rtf)$/i,
+          )
+        ) {
           finalMediaType = MediaType.FILE;
         } else {
           finalMediaType = MediaType.FILE;
@@ -418,8 +442,7 @@ export class AttachmentsService {
         userId,
       });
 
-      const savedAttachment =
-        await this.attachmentsRepository.save(attachment);
+      const savedAttachment = await this.attachmentsRepository.save(attachment);
       this.logger.log(
         `Attachment entity created: id=${savedAttachment.id} filename=${finalFilename} path=${filepath} mediaType=${finalMediaType}`,
       );
@@ -490,7 +513,7 @@ export class AttachmentsService {
     const attachment = await this.findOne(id, userId);
     try {
       await rm(attachment.filepath, { force: true });
-    } catch { }
+    } catch {}
     await this.attachmentsRepository.remove(attachment);
   }
 
@@ -509,7 +532,7 @@ export class AttachmentsService {
     for (const att of oldAttachments) {
       try {
         await rm(att.filepath, { force: true });
-      } catch { }
+      } catch {}
       await this.attachmentsRepository.remove(att);
       deleted += 1;
     }
@@ -518,7 +541,11 @@ export class AttachmentsService {
 
   async isAttachmentsEnabled(): Promise<boolean> {
     const attachmentsEnabled =
-      (await this.serverSettingsService.getSettingByType(ServerSettingType.AttachmentsEnabled))?.valueBool ?? true;
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.AttachmentsEnabled,
+        )
+      )?.valueBool ?? true;
     return attachmentsEnabled;
   }
 
@@ -543,13 +570,11 @@ export class AttachmentsService {
     generateWithInitials: boolean = true,
   ): Promise<Attachment> {
     const sharp = require('sharp');
-    const https = require('https');
-    const http = require('http');
     const size = 200;
 
     this.logger.log(
       `Generating bucket icon: "${bucketName}" | color: ${bucketColor} | ` +
-      `url: ${iconUrl ? 'yes' : 'no'} | initials: ${generateWithInitials}`
+        `url: ${iconUrl ? 'yes' : 'no'} | initials: ${generateWithInitials}`,
     );
 
     try {
@@ -565,7 +590,7 @@ export class AttachmentsService {
           this.logger.warn(`Failed to download icon from ${iconUrl}`, {
             error: downloadError.message,
             bucketName,
-            fallback: 'Generating icon with initials instead'
+            fallback: 'Generating icon with initials instead',
           });
           // Continue without iconUrl - will generate with initials
           iconBuffer = null;
@@ -593,8 +618,8 @@ export class AttachmentsService {
               width: size,
               height: size,
               channels: 4,
-              background: { r, g, b, alpha: 1 }
-            }
+              background: { r, g, b, alpha: 1 },
+            },
           })
             .png()
             .toBuffer();
@@ -603,20 +628,25 @@ export class AttachmentsService {
           const circleMask = Buffer.from(
             `<svg width="${size}" height="${size}">
               <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="white"/>
-            </svg>`
+            </svg>`,
           );
 
           const maskedBackground = await sharp(circleBackground)
-            .composite([{
-              input: circleMask,
-              blend: 'dest-in'
-            }])
+            .composite([
+              {
+                input: circleMask,
+                blend: 'dest-in',
+              },
+            ])
             .png()
             .toBuffer();
 
           // Step 2: Render SVG to PNG (transparent, full size)
           const svgPng = await sharp(iconBuffer)
-            .resize(size, size, { fit: 'inside', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+            .resize(size, size, {
+              fit: 'inside',
+              background: { r: 0, g: 0, b: 0, alpha: 0 },
+            })
             .png()
             .toBuffer();
 
@@ -626,7 +656,7 @@ export class AttachmentsService {
               {
                 input: svgPng,
                 gravity: 'center',
-              }
+              },
             ])
             .png()
             .toBuffer();
@@ -648,8 +678,8 @@ export class AttachmentsService {
               width: size,
               height: size,
               channels: 4,
-              background: { r, g, b, alpha: 1 }
-            }
+              background: { r, g, b, alpha: 1 },
+            },
           })
             .png()
             .toBuffer();
@@ -658,20 +688,25 @@ export class AttachmentsService {
           const circleMask = Buffer.from(
             `<svg width="${size}" height="${size}">
               <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="white"/>
-            </svg>`
+            </svg>`,
           );
 
           const maskedBackground = await sharp(circleBackground)
-            .composite([{
-              input: circleMask,
-              blend: 'dest-in'
-            }])
+            .composite([
+              {
+                input: circleMask,
+                blend: 'dest-in',
+              },
+            ])
             .png()
             .toBuffer();
 
           // Resize icon to full size (background visible only for transparent areas)
           const resizedIcon = await sharp(iconBuffer)
-            .resize(size, size, { fit: 'inside', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+            .resize(size, size, {
+              fit: 'inside',
+              background: { r: 0, g: 0, b: 0, alpha: 0 },
+            })
             .png()
             .toBuffer();
 
@@ -681,7 +716,7 @@ export class AttachmentsService {
               {
                 input: resizedIcon,
                 gravity: 'center',
-              }
+              },
             ])
             .png()
             .toBuffer();
@@ -689,7 +724,11 @@ export class AttachmentsService {
       } else {
         iconType = 'generated';
         // No URL: Generate with background color (and initials if enabled)
-        finalBuffer = await this.generateBucketIcon(bucketName, bucketColor, generateWithInitials);
+        finalBuffer = await this.generateBucketIcon(
+          bucketName,
+          bucketColor,
+          generateWithInitials,
+        );
       }
 
       // Save as attachment
@@ -708,7 +747,11 @@ export class AttachmentsService {
       const saved = await this.attachmentsRepository.save(attachment);
 
       // Now create the actual file path using the generated attachment ID
-      const attachmentPath = await this.getUserMediaTypePath(userId, mediaType, saved.id);
+      const attachmentPath = await this.getUserMediaTypePath(
+        userId,
+        mediaType,
+        saved.id,
+      );
       const filepath = join(attachmentPath, filename);
 
       await writeFile(filepath, finalBuffer);
@@ -719,13 +762,16 @@ export class AttachmentsService {
 
       this.logger.log(
         `Bucket icon generated: "${bucketName}" [${iconType}] - ` +
-        `${Math.round(finalBuffer.length / 1024)}KB | color: ${bucketColor} | ` +
-        `initials: ${generateWithInitials} | attachment: ${saved.id}`
+          `${Math.round(finalBuffer.length / 1024)}KB | color: ${bucketColor} | ` +
+          `initials: ${generateWithInitials} | attachment: ${saved.id}`,
       );
 
       return saved;
     } catch (error) {
-      this.logger.error(`Failed to generate/save bucket icon for ${bucketName}`, error.stack);
+      this.logger.error(
+        `Failed to generate/save bucket icon for ${bucketName}`,
+        error.stack,
+      );
       throw new BadRequestException('Failed to generate bucket icon');
     }
   }
@@ -744,36 +790,54 @@ export class AttachmentsService {
         path: urlObj.pathname + urlObj.search,
         method: 'GET',
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          Accept: 'image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
           'Accept-Language': 'en-US,en;q=0.9',
           'Accept-Encoding': 'gzip, deflate, br',
-          'Referer': `${urlObj.protocol}//${urlObj.hostname}/`,
-        }
+          Referer: `${urlObj.protocol}//${urlObj.hostname}/`,
+        },
       };
 
-      protocol.get(options, (response) => {
-        // Follow redirects
-        if (response.statusCode === 301 || response.statusCode === 302 || response.statusCode === 307 || response.statusCode === 308) {
-          const redirectUrl = response.headers.location;
-          if (redirectUrl) {
-            this.downloadImageFromUrl(redirectUrl).then(resolve).catch(reject);
+      protocol
+        .get(options, (response) => {
+          // Follow redirects
+          if (
+            response.statusCode === 301 ||
+            response.statusCode === 302 ||
+            response.statusCode === 307 ||
+            response.statusCode === 308
+          ) {
+            const redirectUrl = response.headers.location;
+            if (redirectUrl) {
+              this.downloadImageFromUrl(redirectUrl)
+                .then(resolve)
+                .catch(reject);
+              return;
+            }
+          }
+
+          if (response.statusCode !== 200) {
+            reject(
+              new Error(
+                `Failed to download image from ${urlObj.hostname}: HTTP ${response.statusCode}`,
+              ),
+            );
             return;
           }
-        }
 
-        if (response.statusCode !== 200) {
-          reject(new Error(`Failed to download image from ${urlObj.hostname}: HTTP ${response.statusCode}`));
-          return;
-        }
-
-        const chunks: Buffer[] = [];
-        response.on('data', (chunk) => chunks.push(chunk));
-        response.on('end', () => resolve(Buffer.concat(chunks)));
-        response.on('error', reject);
-      }).on('error', (error) => {
-        reject(new Error(`Network error downloading from ${urlObj.hostname}: ${error.message}`));
-      });
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk) => chunks.push(chunk));
+          response.on('end', () => resolve(Buffer.concat(chunks)));
+          response.on('error', reject);
+        })
+        .on('error', (error) => {
+          reject(
+            new Error(
+              `Network error downloading from ${urlObj.hostname}: ${error.message}`,
+            ),
+          );
+        });
     });
   }
 
@@ -791,7 +855,7 @@ export class AttachmentsService {
 
     // Generate initials from bucket name (same logic as Swift/React)
     const generateInitials = (name: string): string => {
-      const words = name.split(' ').filter(w => w.length > 0);
+      const words = name.split(' ').filter((w) => w.length > 0);
 
       if (words.length >= 2) {
         return words[0][0] + words[1][0];
@@ -846,7 +910,10 @@ export class AttachmentsService {
 
       return pngBuffer;
     } catch (error) {
-      this.logger.error(`Failed to generate bucket icon for ${bucketName}`, error.stack);
+      this.logger.error(
+        `Failed to generate bucket icon for ${bucketName}`,
+        error.stack,
+      );
       throw new BadRequestException('Failed to generate bucket icon');
     }
   }

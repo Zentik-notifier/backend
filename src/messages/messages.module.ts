@@ -37,7 +37,16 @@ import { ExternalNotifySystemModule } from '../external-notify-system/external-n
 @Module({
   imports: [
     forwardRef(() => ExternalNotifySystemModule),
-    TypeOrmModule.forFeature([Message, MessageReminder, Notification, UserDevice, Bucket, User, UserBucket, UserTemplate]),
+    TypeOrmModule.forFeature([
+      Message,
+      MessageReminder,
+      Notification,
+      UserDevice,
+      Bucket,
+      User,
+      UserBucket,
+      UserTemplate,
+    ]),
     forwardRef(() => BucketsModule),
     AuthModule,
     forwardRef(() => NotificationsModule),
@@ -51,7 +60,11 @@ import { ExternalNotifySystemModule } from '../external-notify-system/external-n
     ServerManagerModule,
     EntityExecutionModule,
   ],
-  controllers: [MessagesController, MessagesRootController, UserTemplatesController],
+  controllers: [
+    MessagesController,
+    MessagesRootController,
+    UserTemplatesController,
+  ],
   providers: [
     MessagesService,
     MessageReminderService,
@@ -63,6 +76,11 @@ import { ExternalNotifySystemModule } from '../external-notify-system/external-n
     UserTemplatesService,
     UserTemplatesResolver,
   ],
-  exports: [MessagesService, MessageReminderService, MessagesResolver, UserTemplatesService],
+  exports: [
+    MessagesService,
+    MessageReminderService,
+    MessagesResolver,
+    UserTemplatesService,
+  ],
 })
 export class MessagesModule {}

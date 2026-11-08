@@ -60,9 +60,11 @@ export class AuthService {
     private emailService: EmailService,
     private eventTrackingService: EventTrackingService,
     private serverSettingsService: ServerSettingsService,
-  ) { }
+  ) {}
 
-  private mapProviderToType(provider: string | undefined | null): OAuthProviderType | undefined {
+  private mapProviderToType(
+    provider: string | undefined | null,
+  ): OAuthProviderType | undefined {
     const p = (provider || '').toLowerCase();
     switch (p) {
       case 'github':
@@ -101,11 +103,13 @@ export class AuthService {
     };
 
     // Early handling of soft OAuth error propagated from strategy
-    if (user && (user as any).oauthError) {
+    if (user && user.oauthError) {
       let redirectUri: string | undefined = redirect;
       if (!redirectUri && state) {
         try {
-          const decoded = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
+          const decoded = JSON.parse(
+            Buffer.from(state, 'base64url').toString('utf8'),
+          );
           redirectUri = decoded?.redirect as string | undefined;
         } catch {}
       }
@@ -115,7 +119,10 @@ export class AuthService {
       const fragment = `#error=oauth_failed&provider=${encodeURIComponent(provider)}&flow=login`;
 
       if (redirectUri && typeof redirectUri === 'string') {
-        if (redirectUri.startsWith(mobileScheme) || /^https?:\/\//i.test(redirectUri)) {
+        if (
+          redirectUri.startsWith(mobileScheme) ||
+          /^https?:\/\//i.test(redirectUri)
+        ) {
           return res.redirect(302, `${redirectUri}${fragment}`);
         }
       }
@@ -136,7 +143,9 @@ export class AuthService {
 
       if (!redirectUri && state) {
         try {
-          const decoded = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
+          const decoded = JSON.parse(
+            Buffer.from(state, 'base64url').toString('utf8'),
+          );
           isConnectionFlow = !!decoded?.connectToUserId;
           redirectUri = decoded?.redirect;
           stateLocale = decoded?.locale as string | undefined;
@@ -172,15 +181,29 @@ export class AuthService {
             return res.redirect(302, location);
           } else {
             // Use code exchange on mobile as well
-            const exchangeCode = Buffer.from(crypto.randomBytes(16)).toString('base64url');
-            const latestSession = await this.sessionService.getLatestSessionForUser(result.user.id);
+            const exchangeCode = Buffer.from(crypto.randomBytes(16)).toString(
+              'base64url',
+            );
+            const latestSession =
+              await this.sessionService.getLatestSessionForUser(result.user.id);
             if (latestSession) {
-              await this.sessionService.setExchangeCode(latestSession.id, exchangeCode, new Date());
+              await this.sessionService.setExchangeCode(
+                latestSession.id,
+                exchangeCode,
+                new Date(),
+              );
               // schedule cleanup
               setTimeout(async () => {
-                const session = await this.sessionService.findSessionByExchangeCode(exchangeCode);
+                const session =
+                  await this.sessionService.findSessionByExchangeCode(
+                    exchangeCode,
+                  );
                 if (session && session.exchangeCode === exchangeCode) {
-                  await this.sessionService.setExchangeCode(session.id, null as any, null as any);
+                  await this.sessionService.setExchangeCode(
+                    session.id,
+                    null as any,
+                    null as any,
+                  );
                 }
               }, 31000);
               fragment = `#code=${exchangeCode}&sessionId=${latestSession.id}`;
@@ -206,14 +229,28 @@ export class AuthService {
       if (!isConnectionFlow && result?.accessToken && result?.refreshToken) {
         try {
           if (redirectUri && /^https?:\/\//i.test(redirectUri)) {
-            const exchangeCode = Buffer.from(crypto.randomBytes(16)).toString('base64url');
-            const latestSession = await this.sessionService.getLatestSessionForUser(result.user.id);
+            const exchangeCode = Buffer.from(crypto.randomBytes(16)).toString(
+              'base64url',
+            );
+            const latestSession =
+              await this.sessionService.getLatestSessionForUser(result.user.id);
             if (latestSession) {
-              await this.sessionService.setExchangeCode(latestSession.id, exchangeCode, new Date());
+              await this.sessionService.setExchangeCode(
+                latestSession.id,
+                exchangeCode,
+                new Date(),
+              );
               setTimeout(async () => {
-                const session = await this.sessionService.findSessionByExchangeCode(exchangeCode);
+                const session =
+                  await this.sessionService.findSessionByExchangeCode(
+                    exchangeCode,
+                  );
                 if (session && session.exchangeCode === exchangeCode) {
-                  await this.sessionService.setExchangeCode(session.id, null as any, null as any);
+                  await this.sessionService.setExchangeCode(
+                    session.id,
+                    null as any,
+                    null as any,
+                  );
                 }
               }, 31000);
               const fragment = `#code=${exchangeCode}&sessionId=${latestSession.id}`;
@@ -221,24 +258,33 @@ export class AuthService {
             }
           }
         } catch (e: any) {
-          this.logger.warn(`Failed to set exchange code/redirect: ${e.message}`);
+          this.logger.warn(
+            `Failed to set exchange code/redirect: ${e.message}`,
+          );
         }
       }
 
       return res.json({
-        message: isConnectionFlow ? 'Provider connected successfully' : 'Login successful',
+        message: isConnectionFlow
+          ? 'Provider connected successfully'
+          : 'Login successful',
         connected: isConnectionFlow,
         provider: isConnectionFlow ? providerKey : undefined,
       });
     } catch (error: any) {
-      this.logger.error(`OAuth login failed for provider: ${providerKey}`, error.stack);
+      this.logger.error(
+        `OAuth login failed for provider: ${providerKey}`,
+        error.stack,
+      );
 
       // Prefer returning a sanitized error back to the UI via redirect fragment
       try {
         // If we don't have redirectUri yet, try to decode from state
         if (!redirectUri && state) {
           try {
-            const decoded = JSON.parse(Buffer.from(state, 'base64url').toString('utf8'));
+            const decoded = JSON.parse(
+              Buffer.from(state, 'base64url').toString('utf8'),
+            );
             redirectUri = decoded?.redirect as string | undefined;
           } catch {}
         }
@@ -273,7 +319,10 @@ export class AuthService {
     }
   }
 
-  async exchangeOAuthCode(code: string, sessionId?: string): Promise<LoginResponse> {
+  async exchangeOAuthCode(
+    code: string,
+    sessionId?: string,
+  ): Promise<LoginResponse> {
     if (!code) {
       throw new BadRequestException('Code is required');
     }
@@ -286,20 +335,31 @@ export class AuthService {
       const now = Date.now();
       const requestedAt = session.exchangeCodeRequestedAt.getTime();
       if (now - requestedAt > 30000) {
-        await this.sessionService.setExchangeCode(session.id, null as any, null as any);
+        await this.sessionService.setExchangeCode(
+          session.id,
+          null as any,
+          null as any,
+        );
         throw new BadRequestException('Code has expired');
       }
     }
 
-    await this.sessionService.setExchangeCode(session.id, null as any, null as any);
+    await this.sessionService.setExchangeCode(
+      session.id,
+      null as any,
+      null as any,
+    );
 
-    const user = await this.usersRepository.findOne({ where: { id: session.userId } });
+    const user = await this.usersRepository.findOne({
+      where: { id: session.userId },
+    });
     if (!user) {
       throw new BadRequestException('User not found for session');
     }
 
     // Reuse the existing session instead of creating a new one
-    const { accessToken, refreshToken, tokenId } = await this.generateTokens(user);
+    const { accessToken, refreshToken, tokenId } =
+      await this.generateTokens(user);
     const expiresAt = await this.calculateRefreshTokenExpiration();
 
     await this.sessionService.createSession(user.id, tokenId, expiresAt, {
@@ -343,7 +403,8 @@ export class AuthService {
         decodedClaims = JSON.parse(json);
         appleSub = decodedClaims?.sub;
         // Prefer email from payload if present, fallback to token claims
-        appleEmail = (payload && payload.email) ? payload.email : decodedClaims?.email;
+        appleEmail =
+          payload && payload.email ? payload.email : decodedClaims?.email;
       }
       // this.logger.debug(`Apple identityToken decoded: sub=${appleSub || 'n/a'} email=${appleEmail || 'n/a'}`);
     } catch (e: any) {
@@ -356,7 +417,12 @@ export class AuthService {
 
     // Find or create identity
     let identity = await this.identitiesRepository.findOne({
-      where: appleEmail ? ({ providerType: OAuthProviderType.APPLE_SIGNIN, email: appleEmail } as any) : ({ providerType: OAuthProviderType.APPLE_SIGNIN } as any),
+      where: appleEmail
+        ? ({
+            providerType: OAuthProviderType.APPLE_SIGNIN,
+            email: appleEmail,
+          } as any)
+        : ({ providerType: OAuthProviderType.APPLE_SIGNIN } as any),
       relations: ['user'],
     });
 
@@ -365,7 +431,10 @@ export class AuthService {
 
     if (!authUser) {
       if (appleEmail) {
-        authUser = (await this.usersRepository.findOne({ where: { email: appleEmail } })) ?? null;
+        authUser =
+          (await this.usersRepository.findOne({
+            where: { email: appleEmail },
+          })) ?? null;
       }
       if (!authUser) {
         const created = this.usersRepository.create({
@@ -373,7 +442,7 @@ export class AuthService {
           username: appleEmail || `apple_${String(appleSub).slice(0, 10)}`,
           isEmailConfirmed: !!appleEmail,
         } as any);
-        authUser = (await this.usersRepository.save(created as any)) as any;
+        authUser = await this.usersRepository.save(created as any);
         isNewUser = true;
       }
 
@@ -382,21 +451,36 @@ export class AuthService {
         provider: OAuthProviderType.APPLE_SIGNIN,
         providerType: OAuthProviderType.APPLE_SIGNIN,
         email: appleEmail || null,
-        metadata: JSON.stringify({ payload: payload || null, claims: decodedClaims || null }),
+        metadata: JSON.stringify({
+          payload: payload || null,
+          claims: decodedClaims || null,
+        }),
       } as any);
       await this.identitiesRepository.save(newIdentity as any);
       identity = newIdentity as any;
     } else {
       // Update existing identity metadata/email if provided
-      const patch: any = { id: (identity as any).id, providerType: OAuthProviderType.APPLE_SIGNIN };
-      try { patch.metadata = JSON.stringify({ payload: payload || null, claims: decodedClaims || null }); } catch { }
-      if (appleEmail && !(identity as any).email) { patch.email = appleEmail; }
+      const patch: any = {
+        id: (identity as any).id,
+        providerType: OAuthProviderType.APPLE_SIGNIN,
+      };
+      try {
+        patch.metadata = JSON.stringify({
+          payload: payload || null,
+          claims: decodedClaims || null,
+        });
+      } catch {}
+      if (appleEmail && !(identity as any).email) {
+        patch.email = appleEmail;
+      }
       await this.identitiesRepository.save({ ...(identity as any), ...patch });
     }
 
-    const { accessToken, refreshToken, tokenId } = await this.generateTokens(authUser as any);
+    const { accessToken, refreshToken, tokenId } = await this.generateTokens(
+      authUser as any,
+    );
     const expiresAt = await this.calculateRefreshTokenExpiration();
-    const session = await this.sessionService.createSession(
+    await this.sessionService.createSession(
       (authUser as any).id,
       tokenId,
       expiresAt,
@@ -438,7 +522,9 @@ export class AuthService {
 
     // Ensure the GraphQL type non-null user is returned
     // Reload a fresh user entity with minimal fields if needed
-    const userForResponse = await this.usersRepository.findOne({ where: { id: (authUser as any).id } }) as any;
+    const userForResponse = (await this.usersRepository.findOne({
+      where: { id: (authUser as any).id },
+    })) as any;
 
     return {
       accessToken,
@@ -468,31 +554,56 @@ export class AuthService {
         const json = Buffer.from(payloadB64, 'base64').toString('utf8');
         decodedClaims = JSON.parse(json);
         appleSub = decodedClaims?.sub;
-        appleEmail = (payload && payload.email) ? payload.email : decodedClaims?.email;
+        appleEmail =
+          payload && payload.email ? payload.email : decodedClaims?.email;
       }
-      this.logger.debug(`Apple identityToken decoded for connect: sub=${appleSub || 'n/a'} email=${appleEmail || 'n/a'}`);
+      this.logger.debug(
+        `Apple identityToken decoded for connect: sub=${appleSub || 'n/a'} email=${appleEmail || 'n/a'}`,
+      );
     } catch (e: any) {
-      this.logger.warn(`Failed to decode Apple identityToken (connect): ${e.message}`);
+      this.logger.warn(
+        `Failed to decode Apple identityToken (connect): ${e.message}`,
+      );
     }
 
     if (!appleSub) {
       throw new BadRequestException('Unable to determine Apple subject');
     }
 
-    const currentUser = await this.usersRepository.findOne({ where: { id: userId } });
+    const currentUser = await this.usersRepository.findOne({
+      where: { id: userId },
+    });
     if (!currentUser) {
       throw new BadRequestException('User not found');
     }
 
     // Check if an identity with same provider/email is already linked to another user
     if (appleEmail) {
-      const existingByEmail = await this.identitiesRepository.findOne({ where: { providerType: OAuthProviderType.APPLE_SIGNIN, email: appleEmail }, relations: ['user'] } as any);
-      if (existingByEmail && (existingByEmail as any).userId && (existingByEmail as any).userId !== userId) {
-        throw new BadRequestException('This Apple account is already linked to another user');
+      const existingByEmail = await this.identitiesRepository.findOne({
+        where: {
+          providerType: OAuthProviderType.APPLE_SIGNIN,
+          email: appleEmail,
+        },
+        relations: ['user'],
+      } as any);
+      if (
+        existingByEmail &&
+        (existingByEmail as any).userId &&
+        (existingByEmail as any).userId !== userId
+      ) {
+        throw new BadRequestException(
+          'This Apple account is already linked to another user',
+        );
       }
     }
 
-    let identity = await this.identitiesRepository.findOne({ where: { providerType: OAuthProviderType.APPLE_SIGNIN, user: { id: userId } as any }, relations: ['user'] } as any);
+    const identity = await this.identitiesRepository.findOne({
+      where: {
+        providerType: OAuthProviderType.APPLE_SIGNIN,
+        user: { id: userId } as any,
+      },
+      relations: ['user'],
+    } as any);
 
     if (!identity) {
       const newIdentity = this.identitiesRepository.create({
@@ -500,13 +611,26 @@ export class AuthService {
         provider: OAuthProviderType.APPLE_SIGNIN,
         providerType: OAuthProviderType.APPLE_SIGNIN,
         email: appleEmail || null,
-        metadata: JSON.stringify({ payload: payload || null, claims: decodedClaims || null }),
+        metadata: JSON.stringify({
+          payload: payload || null,
+          claims: decodedClaims || null,
+        }),
       } as any);
       await this.identitiesRepository.save(newIdentity as any);
     } else {
-      const patch: any = { id: (identity as any).id, providerType: OAuthProviderType.APPLE_SIGNIN };
-      try { patch.metadata = JSON.stringify({ payload: payload || null, claims: decodedClaims || null }); } catch {}
-      if (appleEmail && !(identity as any).email) { patch.email = appleEmail; }
+      const patch: any = {
+        id: (identity as any).id,
+        providerType: OAuthProviderType.APPLE_SIGNIN,
+      };
+      try {
+        patch.metadata = JSON.stringify({
+          payload: payload || null,
+          claims: decodedClaims || null,
+        });
+      } catch {}
+      if (appleEmail && !(identity as any).email) {
+        patch.email = appleEmail;
+      }
       await this.identitiesRepository.save({ ...(identity as any), ...patch });
     }
 
@@ -559,7 +683,11 @@ export class AuthService {
       hasPassword: true, // Utenti registrati hanno password
       firstName,
       lastName,
-      emailConfirmed: skipEmailConfirmation ? true : (emailEnabled ? false : true), // Admin skip -> true, else check emailEnabled
+      emailConfirmed: skipEmailConfirmation
+        ? true
+        : emailEnabled
+          ? false
+          : true, // Admin skip -> true, else check emailEnabled
     });
 
     const savedUser = await this.usersRepository.save(user);
@@ -575,11 +703,13 @@ export class AuthService {
         const emailResult = await this.requestEmailConfirmation(
           email,
           (localeInput as unknown as Locale) ||
-          (context?.locale as Locale) ||
-          'en-EN',
+            (context?.locale as Locale) ||
+            'en-EN',
         );
         if (emailResult.sent) {
-          this.logger.debug(`Email confirmation sent: userId=${savedUser.id}, email=${email}`);
+          this.logger.debug(
+            `Email confirmation sent: userId=${savedUser.id}, email=${email}`,
+          );
         } else {
           this.logger.debug(
             `Email confirmation not sent: userId=${savedUser.id}, email=${email}, reason=${emailResult.reason}`,
@@ -592,7 +722,9 @@ export class AuthService {
         // Don't fail registration if email fails
       }
     } else if (skipEmailConfirmation) {
-      this.logger.debug(`Email confirmation skipped (admin): userId=${savedUser.id}, email=${email}`);
+      this.logger.debug(
+        `Email confirmation skipped (admin): userId=${savedUser.id}, email=${email}`,
+      );
     }
 
     const { password: _, ...userWithoutPassword } = savedUser;
@@ -669,15 +801,15 @@ export class AuthService {
 
     // Check if email is confirmed
     if (!user.emailConfirmed) {
-      this.logger.warn(
-        `Login failed - email not confirmed: userId=${user.id}`,
-      );
+      this.logger.warn(`Login failed - email not confirmed: userId=${user.id}`);
       throw new UnauthorizedException(
         'Please confirm your email before logging in. Check your inbox for a confirmation email.',
       );
     }
 
-    this.logger.log(`User login successful: userId=${user.id}, email=${user.email}`);
+    this.logger.log(
+      `User login successful: userId=${user.id}, email=${user.email}`,
+    );
 
     // Track login event
     await this.eventTrackingService.trackLogin(user.id);
@@ -689,17 +821,22 @@ export class AuthService {
     const expiresAt = await this.calculateRefreshTokenExpiration();
 
     // Create session with device info from client
-    const session = await this.sessionService.createSession(user.id, tokenId, expiresAt, {
-      ipAddress: context?.ipAddress,
-      userAgent: context?.userAgent,
-      loginProvider: OAuthProviderType.LOCAL,
-      deviceName: deviceInfo?.deviceName,
-      operatingSystem:
-        deviceInfo?.platform && deviceInfo?.osVersion
-          ? `${deviceInfo.platform} ${deviceInfo.osVersion}`
-          : deviceInfo?.platform,
-      browser: deviceInfo?.platform ?? 'Unknown',
-    });
+    const session = await this.sessionService.createSession(
+      user.id,
+      tokenId,
+      expiresAt,
+      {
+        ipAddress: context?.ipAddress,
+        userAgent: context?.userAgent,
+        loginProvider: OAuthProviderType.LOCAL,
+        deviceName: deviceInfo?.deviceName,
+        operatingSystem:
+          deviceInfo?.platform && deviceInfo?.osVersion
+            ? `${deviceInfo.platform} ${deviceInfo.osVersion}`
+            : deviceInfo?.platform,
+        browser: deviceInfo?.platform ?? 'Unknown',
+      },
+    );
 
     this.logger.debug(
       `Session created: userId=${user.id}, deviceId=${session.id}, tokenId=${tokenId.substring(0, 8)}..., deviceInfo=${JSON.stringify(deviceInfo)}`,
@@ -754,13 +891,18 @@ export class AuthService {
     context?: LoginContext,
   ): Promise<RefreshTokenResponse> {
     // this.logger.debug('Token refresh attempt');
-    let payload: any | null = null;
+    let payload: any = null;
 
     try {
       // Get JWT refresh secret from ServerSettings
-      const jwtRefreshSecret = (await this.serverSettingsService.getSettingByType(ServerSettingType.JwtRefreshSecret))?.valueText
-        || process.env.JWT_REFRESH_SECRET
-        || 'fallback-refresh-secret';
+      const jwtRefreshSecret =
+        (
+          await this.serverSettingsService.getSettingByType(
+            ServerSettingType.JwtRefreshSecret,
+          )
+        )?.valueText ||
+        process.env.JWT_REFRESH_SECRET ||
+        'fallback-refresh-secret';
 
       // First verify JWT signature and decode payload to extract tokenId (jti)
       payload = this.jwtService.verify(refreshToken, {
@@ -861,14 +1003,19 @@ export class AuthService {
     //   `🔍 Extracted device info: ${JSON.stringify(deviceInfo)}`,
     // );
 
-    const session = await this.sessionService.createSession(user.id, tokenId, expiresAt, {
-      ipAddress: context?.ipAddress,
-      userAgent: context?.userAgent,
-      loginProvider: provider,
-      deviceName: deviceInfo.deviceName,
-      operatingSystem: deviceInfo.operatingSystem,
-      browser: deviceInfo.browser,
-    });
+    const session = await this.sessionService.createSession(
+      user.id,
+      tokenId,
+      expiresAt,
+      {
+        ipAddress: context?.ipAddress,
+        userAgent: context?.userAgent,
+        loginProvider: provider,
+        deviceName: deviceInfo.deviceName,
+        operatingSystem: deviceInfo.operatingSystem,
+        browser: deviceInfo.browser,
+      },
+    );
 
     this.logger.debug(
       `OAuth session created: userId=${user.id}, deviceId=${session.id}, provider=${provider}, tokenId=${tokenId.substring(0, 8)}...`,
@@ -899,7 +1046,9 @@ export class AuthService {
     });
 
     if (!user) {
-      this.logger.warn(`Password change failed - user not found: userId=${userId}`);
+      this.logger.warn(
+        `Password change failed - user not found: userId=${userId}`,
+      );
       throw new UnauthorizedException('User not found');
     }
 
@@ -937,7 +1086,9 @@ export class AuthService {
     });
 
     if (!user) {
-      this.logger.warn(`Password set failed - user not found: userId=${userId}`);
+      this.logger.warn(
+        `Password set failed - user not found: userId=${userId}`,
+      );
       throw new UnauthorizedException('User not found');
     }
 
@@ -957,7 +1108,9 @@ export class AuthService {
       hasPassword: true, // Ora l'utente ha una password
     });
 
-    this.logger.log(`Password set successfully for OAuth user: userId=${userId}`);
+    this.logger.log(
+      `Password set successfully for OAuth user: userId=${userId}`,
+    );
   }
 
   async getUserIdentities(userId: string): Promise<UserIdentity[]> {
@@ -1054,16 +1207,36 @@ export class AuthService {
       jti: tokenId,
     };
 
-    const accessTokenExpiration = (await this.serverSettingsService.getSettingByType(ServerSettingType.JwtAccessTokenExpiration))?.valueText || '15m';
-    const refreshTokenExpiration = (await this.serverSettingsService.getSettingByType(ServerSettingType.JwtRefreshTokenExpiration))?.valueText || '7d';
+    const accessTokenExpiration =
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.JwtAccessTokenExpiration,
+        )
+      )?.valueText || '15m';
+    const refreshTokenExpiration =
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.JwtRefreshTokenExpiration,
+        )
+      )?.valueText || '7d';
 
     // Get JWT secrets from ServerSettings
-    const jwtSecret = (await this.serverSettingsService.getSettingByType(ServerSettingType.JwtSecret))?.valueText
-      || process.env.JWT_SECRET
-      || 'fallback-secret';
-    const jwtRefreshSecret = (await this.serverSettingsService.getSettingByType(ServerSettingType.JwtRefreshSecret))?.valueText
-      || process.env.JWT_REFRESH_SECRET
-      || 'fallback-refresh-secret';
+    const jwtSecret =
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.JwtSecret,
+        )
+      )?.valueText ||
+      process.env.JWT_SECRET ||
+      'fallback-secret';
+    const jwtRefreshSecret =
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.JwtRefreshSecret,
+        )
+      )?.valueText ||
+      process.env.JWT_REFRESH_SECRET ||
+      'fallback-refresh-secret';
 
     const [accessToken, refreshToken] = await Promise.all([
       this.jwtService.signAsync(payload, {
@@ -1080,7 +1253,12 @@ export class AuthService {
   }
 
   private async calculateRefreshTokenExpiration(): Promise<Date> {
-    const expirationString = (await this.serverSettingsService.getSettingByType(ServerSettingType.JwtRefreshTokenExpiration))?.valueText || '7d';
+    const expirationString =
+      (
+        await this.serverSettingsService.getSettingByType(
+          ServerSettingType.JwtRefreshTokenExpiration,
+        )
+      )?.valueText || '7d';
     const expiresAt = new Date();
 
     // Parse the expiration string (e.g., "14d", "7d", "1h", "30m")
@@ -1144,21 +1322,15 @@ export class AuthService {
     providerData: any,
     currentUserId?: string,
   ): Promise<User> {
-    const {
-      email,
-      name,
-      avatarUrl,
-      username,
-      firstName,
-      lastName,
-    } = providerData as {
-      email?: string;
-      name?: string;
-      avatarUrl?: string;
-      username?: string;
-      firstName?: string;
-      lastName?: string;
-    };
+    const { email, avatarUrl, username, firstName, lastName } =
+      providerData as {
+        email?: string;
+        name?: string;
+        avatarUrl?: string;
+        username?: string;
+        firstName?: string;
+        lastName?: string;
+      };
 
     // 1) Try to find existing identity (only if we have an email)
     let existingIdentity: UserIdentity | null = null as any;
@@ -1215,7 +1387,9 @@ export class AuthService {
     // 2) If we have a current user ID, use that user
     let user: User | null = null;
     if (currentUserId) {
-      this.logger.log(`👤 Using current authenticated user: userId=${currentUserId}`);
+      this.logger.log(
+        `👤 Using current authenticated user: userId=${currentUserId}`,
+      );
       user = await this.usersRepository.findOne({
         where: { id: currentUserId },
       });
@@ -1223,7 +1397,9 @@ export class AuthService {
         this.logger.error(`❌ Current user not found: userId=${currentUserId}`);
         throw new BadRequestException('Current user not found');
       }
-      this.logger.log(`✅ Found current user: userId=${user.id}, email=${user.email}`);
+      this.logger.log(
+        `✅ Found current user: userId=${user.id}, email=${user.email}`,
+      );
     } else {
       // 3) Fallback by email (with better error handling) - only if no current user
       if (email) {
@@ -1267,10 +1443,11 @@ export class AuthService {
     // 5) Create user if needed (only if no current user was provided)
     if (!user && !currentUserId) {
       // Respect server setting: disable social registration if configured
-      const socialRegistrationEnabled = await this.serverSettingsService.getBooleanValue(
-        ServerSettingType.SocialRegistrationEnabled,
-        false,
-      );
+      const socialRegistrationEnabled =
+        await this.serverSettingsService.getBooleanValue(
+          ServerSettingType.SocialRegistrationEnabled,
+          false,
+        );
       if (!socialRegistrationEnabled) {
         this.logger.warn(
           `🚫 Social registration is disabled. Provider=${providerTypeEnum}, email=${email ?? 'n/a'}`,
@@ -1278,7 +1455,8 @@ export class AuthService {
         throw new BadRequestException('Social registration is disabled');
       }
       const typeLabel = providerTypeEnum?.toString().toLowerCase();
-      const finalUsername = username || `${typeLabel}_${Math.random().toString(36).slice(2, 8)}`;
+      const finalUsername =
+        username || `${typeLabel}_${Math.random().toString(36).slice(2, 8)}`;
       const derivedEmail =
         email || `${finalUsername}@users.noreply.${typeLabel}.com`;
       this.logger.log(
@@ -1297,7 +1475,9 @@ export class AuthService {
           emailConfirmed: true, // OAuth users have verified emails
         });
         user = await this.usersRepository.save(user);
-        this.logger.log(`✅ User created: userId=${user.id}, provider=${providerTypeEnum}`);
+        this.logger.log(
+          `✅ User created: userId=${user.id}, provider=${providerTypeEnum}`,
+        );
         // Send welcome email for newly created OAuth users
         try {
           const inferredLocale: Locale =
@@ -1308,7 +1488,7 @@ export class AuthService {
             user.username ?? user.email.split('@')[0],
             inferredLocale,
           );
-        } catch (welcomeErr) { }
+        } catch (welcomeErr) {}
       } catch (error) {
         this.logger.error(`❌ Failed to create user: ${error.message}`);
         if (error.code === '23505') {
@@ -1395,7 +1575,7 @@ export class AuthService {
 
     // 6) Ensure identity exists and is linked
     let identity = await this.identitiesRepository.findOne({
-      where: ({ providerType: providerTypeEnum as any, userId: user.id } as any),
+      where: { providerType: providerTypeEnum as any, userId: user.id } as any,
     });
     if (!identity) {
       // this.logger.log('🆕 Creating new user identity link');
@@ -1503,9 +1683,7 @@ export class AuthService {
           resetToken,
           (locale as Locale) || 'en-EN',
         );
-        this.logger.log(
-          `Password reset email sent: userId=${user.id}`,
-        );
+        this.logger.log(`Password reset email sent: userId=${user.id}`);
         return true;
       } catch (emailError) {
         this.logger.error(

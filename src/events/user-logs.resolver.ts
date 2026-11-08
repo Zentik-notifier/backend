@@ -4,10 +4,7 @@ import { CurrentUser } from '../graphql/decorators/current-user.decorator';
 import { UserLog } from '../entities';
 import { CreateUserLogInput } from './dto/create-user-log.dto';
 import { UserLogsService } from './user-logs.service';
-import {
-  GetUserLogsInput,
-  PaginatedUserLogs,
-} from './dto/get-user-logs.dto';
+import { GetUserLogsInput, PaginatedUserLogs } from './dto/get-user-logs.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { AdminOnlyGuard } from '../auth/guards/admin-only.guard';
 
@@ -35,5 +32,3 @@ export class UserLogsResolver {
     return this.userLogsService.getUserLogs(input);
   }
 }
-
-

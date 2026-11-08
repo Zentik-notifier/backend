@@ -137,7 +137,7 @@ export class SystemAccessTokenService {
         // Check expiration
         if (token.expiresAt && token.expiresAt < new Date()) {
           this.logger.warn(
-            `System token ${token.id} has expired (expiresAt: ${token.expiresAt})`,
+            `System token ${token.id} has expired (expiresAt: ${token.expiresAt.toISOString()})`,
           );
           return null;
         }

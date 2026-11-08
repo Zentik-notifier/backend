@@ -9,7 +9,7 @@ export class OAuthProvidersInitService implements OnApplicationBootstrap {
   constructor(
     private readonly oauthProvidersService: OAuthProvidersService,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
 
   async onApplicationBootstrap() {
     this.logger.log('Initializing OAuth providers from database...');

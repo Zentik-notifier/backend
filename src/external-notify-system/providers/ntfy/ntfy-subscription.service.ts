@@ -1,10 +1,19 @@
-import { Inject, Injectable, Logger, OnModuleInit, forwardRef } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleInit,
+  forwardRef,
+} from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EventSource } from 'eventsource';
 import { IsNull, Not, Repository } from 'typeorm';
 import { Bucket } from '../../../entities/bucket.entity';
-import { ExternalNotifySystem, ExternalNotifySystemType } from '../../../entities/external-notify-system.entity';
+import {
+  ExternalNotifySystem,
+  ExternalNotifySystemType,
+} from '../../../entities/external-notify-system.entity';
 import { ServerSettingType } from '../../../entities/server-setting.entity';
 import { ServerSettingsService } from '../../../server-manager/server-settings.service';
 import { ExternalNotifyCredentialsStore } from '../../external-notify-credentials.store';
@@ -45,7 +54,7 @@ export class NtfySubscriptionService implements OnModuleInit {
     private readonly ntfyService: NtfyService,
     private readonly credentialsStore: ExternalNotifyCredentialsStore,
     private readonly serverSettingsService: ServerSettingsService,
-  ) { }
+  ) {}
 
   async onModuleInit() {
     await this.startAllSubscriptions();
@@ -112,7 +121,7 @@ export class NtfySubscriptionService implements OnModuleInit {
   onBucketLinksChanged(affectedSystemIds: string[]): void {
     const ids = [...new Set(affectedSystemIds)].filter(Boolean);
     for (const id of ids) {
-      this.refreshSubscriptionForSystem(id).catch(() => { });
+      this.refreshSubscriptionForSystem(id).catch(() => {});
     }
   }
 
@@ -122,10 +131,16 @@ export class NtfySubscriptionService implements OnModuleInit {
     await this.startAllSubscriptions();
   }
 
-  private async subscribe(system: ExternalNotifySystem, reconnectDelayMs = 0): Promise<void> {
+  private async subscribe(
+    system: ExternalNotifySystem,
+    reconnectDelayMs = 0,
+  ): Promise<void> {
     const key = system.id;
-    const previous = this.subscriptionLocksBySystemId.get(key) ?? Promise.resolve();
-    const run = previous.then(() => this.runSubscribe(system, reconnectDelayMs));
+    const previous =
+      this.subscriptionLocksBySystemId.get(key) ?? Promise.resolve();
+    const run = previous.then(() =>
+      this.runSubscribe(system, reconnectDelayMs),
+    );
     this.subscriptionLocksBySystemId.set(key, run);
     try {
       await run;
@@ -136,7 +151,10 @@ export class NtfySubscriptionService implements OnModuleInit {
     }
   }
 
-  private async runSubscribe(system: ExternalNotifySystem, reconnectDelayMs: number): Promise<void> {
+  private async runSubscribe(
+    system: ExternalNotifySystem,
+    reconnectDelayMs: number,
+  ): Promise<void> {
     if (reconnectDelayMs > 0) {
       await new Promise((r) => setTimeout(r, reconnectDelayMs));
     }
@@ -172,7 +190,8 @@ export class NtfySubscriptionService implements OnModuleInit {
     const topicsSegment = channels.map((c) => encodeURIComponent(c)).join(',');
     const url = `${system.baseUrl.replace(/\/$/, '')}/${topicsSegment}/sse`;
 
-    const urlPrevious = this.subscriptionLocksByUrl.get(url) ?? Promise.resolve();
+    const urlPrevious =
+      this.subscriptionLocksByUrl.get(url) ?? Promise.resolve();
     const urlRun = urlPrevious.then(() =>
       this.createOrAttachEventSource(url, system, buckets),
     );
@@ -213,7 +232,9 @@ export class NtfySubscriptionService implements OnModuleInit {
 
     try {
       const auth = await this.credentialsStore.get(system.userId, system.id);
-      const authHeaders = this.ntfyService.buildAuthHeaders((auth as NtfyAuth) ?? {});
+      const authHeaders = this.ntfyService.buildAuthHeaders(
+        (auth as NtfyAuth) ?? {},
+      );
 
       const es = new EventSource(url, {
         fetch: (input: RequestInfo | URL, init?: RequestInit) =>
@@ -223,7 +244,10 @@ export class NtfySubscriptionService implements OnModuleInit {
           }),
       });
 
-      const record: NtfyUrlRecord = { es, systems: new Map([[system.id, { system, buckets }]]) };
+      const record: NtfyUrlRecord = {
+        es,
+        systems: new Map([[system.id, { system, buckets }]]),
+      };
       this.eventSourcesByUrl.set(url, record);
       this.systemIdToUrl.set(system.id, url);
 
@@ -241,7 +265,9 @@ export class NtfySubscriptionService implements OnModuleInit {
               );
               if (bucketsForTopic.length > 0) {
                 this.handleMessage(s, data, bucketsForTopic).catch((err) =>
-                  this.logger.error(`NTFY handle message error: ${err?.message}`),
+                  this.logger.error(
+                    `NTFY handle message error: ${err?.message}`,
+                  ),
                 );
               }
             }

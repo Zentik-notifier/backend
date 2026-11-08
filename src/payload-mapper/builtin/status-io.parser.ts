@@ -54,7 +54,9 @@ export interface StatusIoIncidentPayload {
   status_page_url: string;
 }
 
-export type StatusIoWebhookPayload = StatusIoMaintenancePayload | StatusIoIncidentPayload;
+export type StatusIoWebhookPayload =
+  | StatusIoMaintenancePayload
+  | StatusIoIncidentPayload;
 
 @Injectable()
 export class StatusIoParser implements IBuiltinParser {
@@ -71,7 +73,9 @@ export class StatusIoParser implements IBuiltinParser {
   }
 
   async validate(payload: any, options?: ParserOptions): Promise<boolean> {
-    return new Promise(resolve => resolve(this.syncValidate(payload, options)));
+    return new Promise((resolve) =>
+      resolve(this.syncValidate(payload, options)),
+    );
   }
 
   private syncValidate(payload: any, options?: ParserOptions): boolean {
@@ -87,11 +91,17 @@ export class StatusIoParser implements IBuiltinParser {
     );
   }
 
-  async parse(payload: StatusIoWebhookPayload, options?: ParserOptions): Promise<CreateMessageDto> {
-    return new Promise(resolve => resolve(this.syncParse(payload, options)));
+  async parse(
+    payload: StatusIoWebhookPayload,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
+    return new Promise((resolve) => resolve(this.syncParse(payload, options)));
   }
 
-  private syncParse(payload: StatusIoWebhookPayload, options?: ParserOptions): CreateMessageDto {
+  private syncParse(
+    payload: StatusIoWebhookPayload,
+    options?: ParserOptions,
+  ): CreateMessageDto {
     try {
       return this.createMessage(payload);
     } catch (error) {
@@ -116,14 +126,26 @@ export class StatusIoParser implements IBuiltinParser {
     } as CreateMessageDto;
   }
 
-  private formatTitle(payload: StatusIoWebhookPayload, isIncident: boolean, isMaintenance: boolean): string {
+  private formatTitle(
+    payload: StatusIoWebhookPayload,
+    isIncident: boolean,
+    isMaintenance: boolean,
+  ): string {
     const prefix = isIncident ? '🚨' : isMaintenance ? '🔧' : '📢';
-    const type = isIncident ? 'Incident' : isMaintenance ? 'Maintenance' : 'Status Update';
-    
+    const type = isIncident
+      ? 'Incident'
+      : isMaintenance
+        ? 'Maintenance'
+        : 'Status Update';
+
     return `${prefix} ${type}: ${payload.title}`;
   }
 
-  private formatBody(payload: StatusIoWebhookPayload, isIncident: boolean, isMaintenance: boolean): string {
+  private formatBody(
+    payload: StatusIoWebhookPayload,
+    isIncident: boolean,
+    isMaintenance: boolean,
+  ): string {
     const lines: string[] = [];
 
     // Status/State information
@@ -136,7 +158,9 @@ export class StatusIoParser implements IBuiltinParser {
         lines.push(`State: ${incident.current_state}`);
       }
       if (incident.previous_status && incident.previous_state) {
-        lines.push(`Previous: ${incident.previous_status} (${incident.previous_state})`);
+        lines.push(
+          `Previous: ${incident.previous_status} (${incident.previous_state})`,
+        );
       }
     } else if (isMaintenance) {
       const maintenance = payload as StatusIoMaintenancePayload;
@@ -159,24 +183,32 @@ export class StatusIoParser implements IBuiltinParser {
         lines.push(`Started: ${this.formatDateTime(incident.datetime_start)}`);
       }
       if (incident.datetime_resolve) {
-        lines.push(`Resolved: ${this.formatDateTime(incident.datetime_resolve)}`);
+        lines.push(
+          `Resolved: ${this.formatDateTime(incident.datetime_resolve)}`,
+        );
       }
     } else if (isMaintenance) {
       const maintenance = payload as StatusIoMaintenancePayload;
       if (maintenance.datetime_start && maintenance.datetime_end) {
         lines.push('');
-        lines.push(`Window: ${this.formatDateTime(maintenance.datetime_start)} - ${this.formatDateTime(maintenance.datetime_end)}`);
+        lines.push(
+          `Window: ${this.formatDateTime(maintenance.datetime_start)} - ${this.formatDateTime(maintenance.datetime_end)}`,
+        );
       }
     }
 
     // Affected infrastructure
     if (payload.components && payload.components.length > 0) {
       lines.push('');
-      lines.push(`Affected Components: ${payload.components.map(c => c.name).join(', ')}`);
+      lines.push(
+        `Affected Components: ${payload.components.map((c) => c.name).join(', ')}`,
+      );
     }
 
     if (payload.containers && payload.containers.length > 0) {
-      lines.push(`Affected Locations: ${payload.containers.map(c => c.name).join(', ')}`);
+      lines.push(
+        `Affected Locations: ${payload.containers.map((c) => c.name).join(', ')}`,
+      );
     }
 
     // Links
@@ -202,24 +234,39 @@ export class StatusIoParser implements IBuiltinParser {
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
-        timeZoneName: 'short'
+        timeZoneName: 'short',
       });
     } catch {
       return dateTimeStr;
     }
   }
 
-  private getDeliveryType(payload: StatusIoWebhookPayload, isIncident: boolean): NotificationDeliveryType {
+  private getDeliveryType(
+    payload: StatusIoWebhookPayload,
+    isIncident: boolean,
+  ): NotificationDeliveryType {
     if (isIncident) {
       const incident = payload as StatusIoIncidentPayload;
       // Critical status for incidents
       const criticalStates = ['investigating', 'identified'];
-      const criticalStatuses = ['major outage', 'partial outage', 'service disruption'];
-      
-      if (incident.current_state && criticalStates.includes(incident.current_state.toLowerCase())) {
+      const criticalStatuses = [
+        'major outage',
+        'partial outage',
+        'service disruption',
+      ];
+
+      if (
+        incident.current_state &&
+        criticalStates.includes(incident.current_state.toLowerCase())
+      ) {
         return NotificationDeliveryType.CRITICAL;
       }
-      if (incident.current_status && criticalStatuses.some(s => incident.current_status.toLowerCase().includes(s))) {
+      if (
+        incident.current_status &&
+        criticalStatuses.some((s) =>
+          incident.current_status.toLowerCase().includes(s),
+        )
+      ) {
         return NotificationDeliveryType.CRITICAL;
       }
       if (incident.datetime_resolve) {
@@ -227,7 +274,7 @@ export class StatusIoParser implements IBuiltinParser {
       }
       return NotificationDeliveryType.CRITICAL; // Default for incidents
     }
-    
+
     // Normal priority for maintenance
     return NotificationDeliveryType.NORMAL;
   }
@@ -241,4 +288,3 @@ export class StatusIoParser implements IBuiltinParser {
     } as CreateMessageDto;
   }
 }
-

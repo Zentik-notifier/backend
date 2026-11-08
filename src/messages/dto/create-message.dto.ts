@@ -12,7 +12,6 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { transformMultipartBoolean } from '../../common/utils/transformers';
-import { GraphQLJSON } from '../../common/types/json.type';
 import {
   MediaType,
   NotificationActionType,
@@ -27,7 +26,11 @@ export class NotificationAttachmentDto {
   mediaType: MediaType;
 
   @Field({ nullable: true })
-  @ApiProperty({ required: false, description: 'MIME type (e.g. application/pdf). Auto-detected from upload if not provided.' })
+  @ApiProperty({
+    required: false,
+    description:
+      'MIME type (e.g. application/pdf). Auto-detected from upload if not provided.',
+  })
   @IsOptional()
   @IsString()
   mime?: string;
@@ -242,7 +245,10 @@ export class CreateMessageDto {
   @IsOptional()
   @Transform(({ value }) => {
     if (typeof value === 'string') {
-      return value.split(',').map((t) => t.trim()).filter(Boolean);
+      return value
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
     }
     return value;
   })
@@ -277,7 +283,8 @@ export class CreateMessageDto {
   @Field({ nullable: true })
   @ApiProperty({
     required: false,
-    description: 'When true, message is deleted automatically after 1 hour by cleanup',
+    description:
+      'When true, message is deleted automatically after 1 hour by cleanup',
   })
   @IsOptional()
   @Transform(transformMultipartBoolean, { toClassOnly: true })
@@ -419,7 +426,8 @@ export class CreateMessageDto {
   @Field({ nullable: true })
   @ApiProperty({
     required: false,
-    description: 'When set, message is sent at this time by the scheduler instead of immediately',
+    description:
+      'When set, message is sent at this time by the scheduler instead of immediately',
   })
   @IsOptional()
   @Transform(({ value }) => (value ? new Date(value) : undefined))

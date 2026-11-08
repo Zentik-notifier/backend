@@ -30,7 +30,7 @@ export class PayloadMapperService {
     private readonly payloadMapperRepository: Repository<PayloadMapper>,
     private readonly builtinParserService: BuiltinParserService,
     private readonly entityExecutionService: EntityExecutionService,
-  ) { }
+  ) {}
 
   async create(
     userId: string,
@@ -57,7 +57,8 @@ export class PayloadMapperService {
     const result: PayloadMapper[] = [...userPayloadMappers];
     const allBuiltinParsers = this.builtinParserService.getAllParsers();
     allBuiltinParsers.forEach((parser) => {
-      const requiredUserSettings = this.builtinParserService.getRequiredUserSettings(parser.type);
+      const requiredUserSettings =
+        this.builtinParserService.getRequiredUserSettings(parser.type);
 
       // Create a virtual entry for the builtin parser
       const virtualBuiltin: PayloadMapper = {
@@ -65,7 +66,8 @@ export class PayloadMapperService {
         builtInName: parser.type,
         name: parser.name,
         jsEvalFn: '', // Empty for builtin parsers
-        requiredUserSettings: requiredUserSettings.length > 0 ? requiredUserSettings : undefined,
+        requiredUserSettings:
+          requiredUserSettings.length > 0 ? requiredUserSettings : undefined,
         createdAt: new Date(),
         updatedAt: new Date(),
         userId: undefined, // Built-in parsers don't have a user
@@ -87,14 +89,16 @@ export class PayloadMapperService {
 
       if (parser) {
         // Get required user settings for this parser type
-        const requiredUserSettings = this.builtinParserService.getRequiredUserSettings(parser.type);
+        const requiredUserSettings =
+          this.builtinParserService.getRequiredUserSettings(parser.type);
 
         return {
           id,
           builtInName: parser.type,
           name: parser.name,
           jsEvalFn: '', // Empty for builtin parsers
-          requiredUserSettings: requiredUserSettings.length > 0 ? requiredUserSettings : undefined,
+          requiredUserSettings:
+            requiredUserSettings.length > 0 ? requiredUserSettings : undefined,
           createdAt: new Date(),
           updatedAt: new Date(),
           userId: undefined, // Built-in parsers don't have a user
@@ -103,14 +107,12 @@ export class PayloadMapperService {
     }
 
     const payloadMapper = await this.payloadMapperRepository.findOne({
-      where: isUuid(id) 
+      where: isUuid(id)
         ? [
             { id, userId },
             { name: id, userId },
           ]
-        : [
-            { name: id, userId },
-          ],
+        : [{ name: id, userId }],
       relations: ['user'],
     });
 
@@ -162,19 +164,27 @@ export class PayloadMapperService {
     userId: string,
     bucketId: string,
     headers?: Record<string, string>,
-  ): Promise<{ messageDto: CreateMessageDto | undefined; executionId?: string }> {
-
+  ): Promise<{
+    messageDto: CreateMessageDto | undefined;
+    executionId?: string;
+  }> {
     let parserResult: ParserResult;
-    let parserInfo: { entityName: string; entityId?: string; parserType: 'builtin' | 'user' };
+    let parserInfo: {
+      entityName: string;
+      entityId?: string;
+      parserType: 'builtin' | 'user';
+    };
 
     try {
       // Check if it's a builtin parser
       if (this.builtinParserService.hasParser(parserName)) {
         // Get the builtin parser to extract the builtInType
-        const builtinParser = this.builtinParserService.getAllParsers().find(p => p.name === parserName);
+        const builtinParser = this.builtinParserService
+          .getAllParsers()
+          .find((p) => p.name === parserName);
         parserInfo = {
           entityName: builtinParser ? builtinParser.type : parserName,
-          parserType: 'builtin'
+          parserType: 'builtin',
         };
         parserResult = await this.transformWithBuiltinParser(
           parserName,
@@ -190,14 +200,16 @@ export class PayloadMapperService {
           userId,
         );
         if (!payloadMapper) {
-          console.error(`[PayloadMapper] ❌ User parser '${parserName}' not found`);
+          console.error(
+            `[PayloadMapper] ❌ User parser '${parserName}' not found`,
+          );
           throw new NotFoundException(`User parser '${parserName}' not found`);
         }
 
         parserInfo = {
           entityName: payloadMapper.name,
           entityId: payloadMapper.id,
-          parserType: 'user'
+          parserType: 'user',
         };
         parserResult = await this.transformWithUserParser(
           payloadMapper,
@@ -208,7 +220,10 @@ export class PayloadMapperService {
         );
       }
     } catch (error: any) {
-      console.error(`[PayloadMapper] ❌ transformPayload failed for parser '${parserName}':`, error.message);
+      console.error(
+        `[PayloadMapper] ❌ transformPayload failed for parser '${parserName}':`,
+        error.message,
+      );
       throw error; // Re-throw to maintain existing behavior
     }
 
@@ -219,7 +234,10 @@ export class PayloadMapperService {
         type: ExecutionType.PAYLOAD_MAPPER,
         status: parserResult.status,
         entityName: parserInfo.entityName,
-        entityId: parserInfo.parserType === 'user' ? parserInfo.entityId : `builtin-${parserName.toLowerCase()}`,
+        entityId:
+          parserInfo.parserType === 'user'
+            ? parserInfo.entityId
+            : `builtin-${parserName.toLowerCase()}`,
         userId,
         input: JSON.stringify({
           parserName,
@@ -227,14 +245,19 @@ export class PayloadMapperService {
           payload,
           bucketId,
         }),
-        output: parserResult.result ? JSON.stringify(parserResult.result) : undefined,
+        output: parserResult.result
+          ? JSON.stringify(parserResult.result)
+          : undefined,
         errors: parserResult.errors,
         durationMs: parserResult.executionTimeMs,
       });
       executionId = execution.id;
     } catch (trackingError) {
       // Log but don't throw - tracking shouldn't break the main flow
-      console.error('[PayloadMapper] ❌ Failed to track payload mapper execution:', trackingError);
+      console.error(
+        '[PayloadMapper] ❌ Failed to track payload mapper execution:',
+        trackingError,
+      );
     }
 
     // Handle different execution statuses
@@ -243,7 +266,9 @@ export class PayloadMapperService {
     }
 
     if (parserResult.status === ExecutionStatus.ERROR) {
-      throw new Error(`Parser '${parserName}' execution failed: ${parserResult.errors}`);
+      throw new Error(
+        `Parser '${parserName}' execution failed: ${parserResult.errors}`,
+      );
     }
 
     if (!parserResult.result) {
@@ -315,7 +340,6 @@ export class PayloadMapperService {
         ...transformedPayload,
         bucketId: bucketId,
       };
-
     } catch (error: any) {
       executionStatus = ExecutionStatus.ERROR;
       executionErrors = error.message;
@@ -334,7 +358,6 @@ export class PayloadMapperService {
     };
   }
 
-
   /**
    * Transform payload using builtin parser
    */
@@ -352,14 +375,11 @@ export class PayloadMapperService {
 
     try {
       // Transform the payload using the builtin parser
-      const transformedPayload = await this.builtinParserService.transformPayload(
-        parserName,
-        payload,
-        {
+      const transformedPayload =
+        await this.builtinParserService.transformPayload(parserName, payload, {
           userId,
           headers,
-        }
-      );
+        });
 
       // Check if result is null/undefined (SKIPPED status)
       if (transformedPayload === null || transformedPayload === undefined) {
@@ -380,7 +400,6 @@ export class PayloadMapperService {
         ...transformedPayload,
         bucketId: bucketId,
       };
-
     } catch (error: any) {
       executionStatus = ExecutionStatus.ERROR;
       executionErrors = error.message;

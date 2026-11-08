@@ -45,9 +45,10 @@ export class OAuthProviderPublicDto {
   textColor?: string;
 
   @Field()
-  @ApiProperty({ 
-    description: 'The provider key used for OAuth URLs (e.g., "github", "google", or custom provider ID)',
-    example: 'github'
+  @ApiProperty({
+    description:
+      'The provider key used for OAuth URLs (e.g., "github", "google", or custom provider ID)',
+    example: 'github',
   })
   providerKey: string;
 }

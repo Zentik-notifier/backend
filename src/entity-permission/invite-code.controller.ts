@@ -76,4 +76,3 @@ export class InviteCodeController {
     return this.inviteCodeService.deleteInviteCode(id, userId);
   }
 }
-

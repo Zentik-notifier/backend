@@ -20,7 +20,7 @@ export class SystemAccessTokenResetScheduler implements OnModuleInit {
     @InjectRepository(SystemAccessToken)
     private readonly systemTokenRepo: Repository<SystemAccessToken>,
     private readonly schedulerRegistry: SchedulerRegistry,
-  ) { }
+  ) {}
 
   async onModuleInit() {
     // Run every hour
@@ -28,7 +28,9 @@ export class SystemAccessTokenResetScheduler implements OnModuleInit {
     const job = new CronJob(cronExpr, () => this.handleResets());
     this.schedulerRegistry.addCronJob('systemAccessTokenMonthlyReset', job);
     job.start();
-    this.logger.log(`System access token monthly reset cron scheduled: ${cronExpr}`);
+    this.logger.log(
+      `System access token monthly reset cron scheduled: ${cronExpr}`,
+    );
   }
 
   private getCurrentPeriodStartForToken(token: SystemAccessToken): Date {
@@ -48,17 +50,21 @@ export class SystemAccessTokenResetScheduler implements OnModuleInit {
     try {
       await this.runResetsNow();
     } catch (error) {
-      this.logger.error('Cron failed while resetting system access token monthly calls', error);
+      this.logger.error(
+        'Cron failed while resetting system access token monthly calls',
+        error,
+      );
     }
   }
 
   async runResetsNow(): Promise<{ resetsApplied: number }> {
-    this.logger.log('Cron started: evaluate monthly resets for system access tokens');
+    this.logger.log(
+      'Cron started: evaluate monthly resets for system access tokens',
+    );
     const batchSize = 500;
     let offset = 0;
     let resetsApplied = 0;
 
-    // eslint-disable-next-line no-constant-condition
     while (true) {
       const tokens = await this.systemTokenRepo.find({
         order: { createdAt: 'ASC' },
@@ -72,12 +78,17 @@ export class SystemAccessTokenResetScheduler implements OnModuleInit {
         const lastResetAt = token.lastResetAt || token.createdAt;
 
         if (lastResetAt < currentPeriodStart) {
-          await this.systemTokenRepo.update({ id: token.id }, {
-            calls: 0,
-            lastResetAt: currentPeriodStart,
-          });
+          await this.systemTokenRepo.update(
+            { id: token.id },
+            {
+              calls: 0,
+              lastResetAt: currentPeriodStart,
+            },
+          );
           resetsApplied++;
-          this.logger.debug(`Reset monthly calls for token ${token.id} at ${currentPeriodStart.toISOString()}`);
+          this.logger.debug(
+            `Reset monthly calls for token ${token.id} at ${currentPeriodStart.toISOString()}`,
+          );
         }
       }
 
@@ -91,5 +102,3 @@ export class SystemAccessTokenResetScheduler implements OnModuleInit {
     return { resetsApplied };
   }
 }
-
-

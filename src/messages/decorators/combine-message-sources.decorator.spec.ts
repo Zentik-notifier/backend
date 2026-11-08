@@ -1,12 +1,19 @@
 describe('CombineMessageSources Decorator Logic', () => {
   // Helper to create default test data
-  const createTestData = (overrides: {
-    body?: any;
-    query?: any;
-    params?: any;
-    headers?: any;
-  } = {}) => ({
-    body: { title: 'Body Title', bucketId: 'bucket-1', deliveryType: 'NORMAL', ...overrides.body },
+  const createTestData = (
+    overrides: {
+      body?: any;
+      query?: any;
+      params?: any;
+      headers?: any;
+    } = {},
+  ) => ({
+    body: {
+      title: 'Body Title',
+      bucketId: 'bucket-1',
+      deliveryType: 'NORMAL',
+      ...overrides.body,
+    },
     query: { ...overrides.query },
     params: { ...overrides.params },
     headers: { ...overrides.headers },
@@ -58,10 +65,13 @@ describe('CombineMessageSources Decorator Logic', () => {
 
     // Collect template-* parameters from headers and query params
     const templateDataParams: Record<string, any> = {};
-    
+
     // Helper function to parse JSON strings
     const parseIfJson = (value: any): any => {
-      if (typeof value === 'string' && (value.trim().startsWith('{') || value.trim().startsWith('['))) {
+      if (
+        typeof value === 'string' &&
+        (value.trim().startsWith('{') || value.trim().startsWith('['))
+      ) {
         try {
           return JSON.parse(value);
         } catch (e) {
@@ -70,7 +80,7 @@ describe('CombineMessageSources Decorator Logic', () => {
       }
       return value;
     };
-    
+
     // Collect from query params
     if (query) {
       Object.keys(query).forEach((key) => {
@@ -100,7 +110,10 @@ describe('CombineMessageSources Decorator Logic', () => {
     }
 
     // Handle templateData if it's a string (JSON)
-    if (messageData.templateData && typeof messageData.templateData === 'string') {
+    if (
+      messageData.templateData &&
+      typeof messageData.templateData === 'string'
+    ) {
       try {
         messageData.templateData = JSON.parse(messageData.templateData);
       } catch (e) {
@@ -698,7 +711,7 @@ describe('CombineMessageSources Decorator Logic', () => {
         headers: {
           'template-status': 'active',
           'x-message-sound': 'sound.wav',
-          'authorization': 'Bearer token',
+          authorization: 'Bearer token',
         },
       });
 

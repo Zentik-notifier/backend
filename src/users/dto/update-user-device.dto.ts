@@ -39,7 +39,11 @@ export class UpdateUserDeviceDto {
   @IsOptional()
   subscriptionFields?: WebPushSubscriptionFieldsInput;
 
-  @Field({ nullable: true, description: 'Optional JSON-serialized metadata for the device (app versions, build info, etc.)' })
+  @Field({
+    nullable: true,
+    description:
+      'Optional JSON-serialized metadata for the device (app versions, build info, etc.)',
+  })
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()

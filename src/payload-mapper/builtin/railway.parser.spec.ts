@@ -65,10 +65,13 @@ describe('RailwayParser', () => {
       expect(await parser.validate({}, {})).toBe(false);
       expect(await parser.validate({ type: 'DEPLOY' }, {})).toBe(false);
       expect(
-        await parser.validate({
-          type: 'DEPLOY',
-          status: 'BUILDING',
-        }, {}),
+        await parser.validate(
+          {
+            type: 'DEPLOY',
+            status: 'BUILDING',
+          },
+          {},
+        ),
       ).toBe(false);
     });
 
@@ -463,7 +466,9 @@ describe('RailwayParser', () => {
       expect(result.body).toContain('Project: Zentik notifier');
       expect(result.body).toContain('Service: PWA');
       expect(result.body).toContain('Environment: production');
-      expect(result.body).toContain('Deployment ID: 4a9dce1f-92f6-4f2d-bdfe-dec090712827');
+      expect(result.body).toContain(
+        'Deployment ID: 4a9dce1f-92f6-4f2d-bdfe-dec090712827',
+      );
       expect(result.deliveryType).toBe(NotificationDeliveryType.NORMAL);
     });
 
@@ -513,7 +518,9 @@ describe('RailwayParser', () => {
       expect(result.body).toContain('Project: Zentik notifier');
       expect(result.body).toContain('Service: Docs');
       expect(result.body).toContain('Environment: production');
-      expect(result.body).toContain('Deployment ID: b4892222-7d8e-441e-b49b-7762c4c04616');
+      expect(result.body).toContain(
+        'Deployment ID: b4892222-7d8e-441e-b49b-7762c4c04616',
+      );
       expect(result.deliveryType).toBe(NotificationDeliveryType.NORMAL);
     });
   });

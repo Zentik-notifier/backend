@@ -6,11 +6,7 @@ import { AccessTokenService } from '../auth/access-token.service';
 import { Message } from '../entities/message.entity';
 import { UserBucket } from '../entities/user-bucket.entity';
 import { UserAccessToken } from '../entities/user-access-token.entity';
-import {
-  CreateMessageDto,
-  MessagesQueryDto,
-  MessagesResponseDto,
-} from './dto';
+import { CreateMessageDto, MessagesQueryDto, MessagesResponseDto } from './dto';
 import { GraphQLSubscriptionService } from '../graphql/services/graphql-subscription.service';
 import { MessageReminderService } from './message-reminder.service';
 import { MessagesService } from './messages.service';
@@ -72,8 +68,16 @@ describe('MessagesResolver', () => {
   };
 
   const mockGraphQLSubscriptionService = {
-    messageCreated: jest.fn().mockReturnValue({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ value: null, done: true }) }) }),
-    messageDeleted: jest.fn().mockReturnValue({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ value: null, done: true }) }) }),
+    messageCreated: jest.fn().mockReturnValue({
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.resolve({ value: null, done: true }),
+      }),
+    }),
+    messageDeleted: jest.fn().mockReturnValue({
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.resolve({ value: null, done: true }),
+      }),
+    }),
   };
 
   const mockAccessTokenService = {

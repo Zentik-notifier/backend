@@ -48,10 +48,15 @@ import { LocalStrategy } from './strategies/local.strategy';
       imports: [ServerManagerModule],
       useFactory: async (serverSettingsService: ServerSettingsService) => {
         // Get JWT secret from ServerSettings, fallback to env variable
-        const jwtSecret = (await serverSettingsService.getSettingByType(ServerSettingType.JwtSecret))?.valueText 
-          || process.env.JWT_SECRET 
-          || 'fallback-secret';
-        
+        const jwtSecret =
+          (
+            await serverSettingsService.getSettingByType(
+              ServerSettingType.JwtSecret,
+            )
+          )?.valueText ||
+          process.env.JWT_SECRET ||
+          'fallback-secret';
+
         return {
           secret: jwtSecret,
           // Note: expiresIn is now managed dynamically in AuthService via ServerSettings

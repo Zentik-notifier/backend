@@ -6,7 +6,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Permission, ResourceType } from '../auth/dto/auth.dto';
 import { Repository } from 'typeorm';
-import { ExternalNotifySystem, ExternalNotifySystemType } from '../entities/external-notify-system.entity';
+import {
+  ExternalNotifySystem,
+  ExternalNotifySystemType,
+} from '../entities/external-notify-system.entity';
 import { ServerSettingType } from '../entities/server-setting.entity';
 import { EntityPermissionService } from '../entity-permission/entity-permission.service';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
@@ -68,9 +71,7 @@ export class ExternalNotifySystemService {
       seen.add(s.id);
       return true;
     });
-    return unique.sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
-    );
+    return unique.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   async findOne(id: string, userId: string): Promise<ExternalNotifySystem> {
@@ -111,7 +112,11 @@ export class ExternalNotifySystemService {
     const { authUser, authPassword, authToken, ...rest } = dto;
     const entity = this.repo.create({ ...rest, user: { id: userId } });
     const saved = await this.repo.save(entity);
-    if (authUser !== undefined || authPassword !== undefined || authToken !== undefined) {
+    if (
+      authUser !== undefined ||
+      authPassword !== undefined ||
+      authToken !== undefined
+    ) {
       await this.credentialsStore.set(userId, saved.id, {
         authUser: authUser ?? null,
         authPassword: authPassword ?? null,
@@ -157,21 +162,31 @@ export class ExternalNotifySystemService {
     Object.assign(system, rest);
     await this.repo.save(system);
     const hasAuthInput =
-      authUser !== undefined || authPassword !== undefined || authToken !== undefined;
+      authUser !== undefined ||
+      authPassword !== undefined ||
+      authToken !== undefined;
     if (hasAuthInput) {
       const existing = await this.credentialsStore.get(userId, id);
       await this.credentialsStore.set(userId, id, {
-        authUser: authUser !== undefined ? authUser : (existing?.authUser ?? null),
+        authUser:
+          authUser !== undefined ? authUser : (existing?.authUser ?? null),
         authPassword:
-          authPassword !== undefined ? authPassword : (existing?.authPassword ?? null),
-        authToken: authToken !== undefined ? authToken : (existing?.authToken ?? null),
+          authPassword !== undefined
+            ? authPassword
+            : (existing?.authPassword ?? null),
+        authToken:
+          authToken !== undefined ? authToken : (existing?.authToken ?? null),
       });
     }
     if (system.type === ExternalNotifySystemType.NTFY) {
-      this.ntfySubscriptionService.refreshSubscriptionForSystem(id).catch(() => {});
+      this.ntfySubscriptionService
+        .refreshSubscriptionForSystem(id)
+        .catch(() => {});
     }
     if (system.type === ExternalNotifySystemType.Gotify) {
-      this.gotifySubscriptionService.refreshSubscriptionForSystem(id).catch(() => {});
+      this.gotifySubscriptionService
+        .refreshSubscriptionForSystem(id)
+        .catch(() => {});
     }
     return this.repo.findOneOrFail({
       where: { id },
@@ -215,11 +230,12 @@ export class ExternalNotifySystemService {
   ): Promise<ResourcePermissionsDto> {
     const isOwner = system.user?.id === userId;
 
-    const allPermissions = await this.entityPermissionService.getResourcePermissions(
-      ResourceType.EXTERNAL_NOTIFY_SYSTEM,
-      system.id,
-      userId,
-    );
+    const allPermissions =
+      await this.entityPermissionService.getResourcePermissions(
+        ResourceType.EXTERNAL_NOTIFY_SYSTEM,
+        system.id,
+        userId,
+      );
     const permissions = allPermissions.flatMap((p) => p.permissions);
 
     const canRead =
@@ -242,11 +258,12 @@ export class ExternalNotifySystemService {
 
     const isSharedWithMe = !isOwner && permissions.length > 0;
 
-    const sharedList = await this.entityPermissionService.getResourcePermissions(
-      ResourceType.EXTERNAL_NOTIFY_SYSTEM,
-      system.id,
-      userId,
-    );
+    const sharedList =
+      await this.entityPermissionService.getResourcePermissions(
+        ResourceType.EXTERNAL_NOTIFY_SYSTEM,
+        system.id,
+        userId,
+      );
     const sharedCount = sharedList.length;
 
     return {

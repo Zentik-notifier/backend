@@ -12,7 +12,7 @@ import { OAuthProvidersService } from '../../oauth-providers/oauth-providers.ser
 export class OAuthProviderGuard implements CanActivate {
   private readonly logger = new Logger(OAuthProviderGuard.name);
 
-  constructor(private readonly oauthProvidersService: OAuthProvidersService) { }
+  constructor(private readonly oauthProvidersService: OAuthProvidersService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const httpCtx = context.switchToHttp();
@@ -21,19 +21,24 @@ export class OAuthProviderGuard implements CanActivate {
     const provider: string = (request.params.provider || '').toLowerCase();
     // Handle provider-declined errors gracefully (e.g., error=access_denied)
     const error = (request.query?.error as string) || undefined;
-    const errorDescription = (request.query?.error_description as string) || undefined;
+    const errorDescription =
+      (request.query?.error_description as string) || undefined;
     if (error) {
       try {
         // Prefer explicit redirect query, otherwise try to extract from state
-        let redirectUri: string | undefined = request.query?.redirect as any;
+        let redirectUri: string | undefined = request.query?.redirect;
         if (!redirectUri) {
-          const rawState: string | undefined = request.query?.state as any;
+          const rawState: string | undefined = request.query?.state;
           if (rawState) {
             try {
-              const decoded = JSON.parse(Buffer.from(rawState, 'base64url').toString('utf8'));
+              const decoded = JSON.parse(
+                Buffer.from(rawState, 'base64url').toString('utf8'),
+              );
               redirectUri = decoded?.redirect as string | undefined;
             } catch (e: any) {
-              this.logger.warn(`⚠️  Failed to decode state for redirect on error: ${e?.message}`);
+              this.logger.warn(
+                `⚠️  Failed to decode state for redirect on error: ${e?.message}`,
+              );
             }
           }
         }
@@ -43,24 +48,33 @@ export class OAuthProviderGuard implements CanActivate {
           typeof redirectUri === 'string' &&
           redirectUri.startsWith(mobileScheme)
         ) {
-          const fragment = `#error=${encodeURIComponent(error)}&provider=${encodeURIComponent(provider)}` +
-            (errorDescription ? `&error_description=${encodeURIComponent(errorDescription)}` : '');
+          const fragment =
+            `#error=${encodeURIComponent(error)}&provider=${encodeURIComponent(provider)}` +
+            (errorDescription
+              ? `&error_description=${encodeURIComponent(errorDescription)}`
+              : '');
           response.redirect(302, `${redirectUri}${fragment}`);
           return false;
         }
 
         if (redirectUri && /^https?:\/\//i.test(redirectUri)) {
-          const fragment = `#error=${encodeURIComponent(error)}&provider=${encodeURIComponent(provider)}` +
-            (errorDescription ? `&error_description=${encodeURIComponent(errorDescription)}` : '');
+          const fragment =
+            `#error=${encodeURIComponent(error)}&provider=${encodeURIComponent(provider)}` +
+            (errorDescription
+              ? `&error_description=${encodeURIComponent(errorDescription)}`
+              : '');
           response.redirect(302, `${redirectUri}${fragment}`);
           return false;
         }
 
         // Final fallback: try to redirect to generic app oauth route if configured
-        const fallbackAppOauth = process.env.PUBLIC_APP_OAUTH_REDIRECT as string | undefined;
+        const fallbackAppOauth = process.env.PUBLIC_APP_OAUTH_REDIRECT;
         if (fallbackAppOauth) {
-          const fragment = `#error=${encodeURIComponent(error)}&provider=${encodeURIComponent(provider)}` +
-            (errorDescription ? `&error_description=${encodeURIComponent(errorDescription)}` : '');
+          const fragment =
+            `#error=${encodeURIComponent(error)}&provider=${encodeURIComponent(provider)}` +
+            (errorDescription
+              ? `&error_description=${encodeURIComponent(errorDescription)}`
+              : '');
           response.redirect(302, `${fallbackAppOauth}${fragment}`);
           return false;
         }
@@ -74,7 +88,9 @@ export class OAuthProviderGuard implements CanActivate {
         });
         return false;
       } catch (e) {
-        this.logger.warn(`Failed to handle provider error '${error}': ${e?.message}`);
+        this.logger.warn(
+          `Failed to handle provider error '${error}': ${e?.message}`,
+        );
         response.status(200).json({
           message: 'OAuth authorization failed',
           error,
@@ -84,7 +100,6 @@ export class OAuthProviderGuard implements CanActivate {
         return false;
       }
     }
-
 
     // Log della richiesta per debug
     if (!provider) {
@@ -120,7 +135,6 @@ export class OAuthProviderGuard implements CanActivate {
       }
 
       // this.logger.log(`✅ [Guard] Provider verified: ${oauthProvider.name} (${oauthProvider.type})`);
-    
 
       // Verifica che il provider abbia le credenziali necessarie
       // if (!oauthProvider.clientId || !oauthProvider.clientSecret) {
@@ -182,10 +196,15 @@ export class OAuthProviderGuard implements CanActivate {
     // this.logger.debug(`🔒 [Guard] Calling Passport AuthGuard.canActivate() for provider: ${provider}`);
     try {
       const result = await guardInstance.canActivate(context);
-      this.logger.log(`✅ [Guard] Passport AuthGuard completed for provider: ${provider}, result: ${result}`);
+      this.logger.log(
+        `✅ [Guard] Passport AuthGuard completed for provider: ${provider}, result: ${result}`,
+      );
       return result;
     } catch (error) {
-      this.logger.error(`❌ [Guard] Passport AuthGuard failed for provider: ${provider}`, error);
+      this.logger.error(
+        `❌ [Guard] Passport AuthGuard failed for provider: ${provider}`,
+        error,
+      );
       throw error;
     }
   }

@@ -4,7 +4,10 @@ import { IsOptional, IsString } from 'class-validator';
 
 @InputType()
 export class DeclineSystemAccessTokenRequestDto {
-  @ApiProperty({ required: false, description: 'Optional reason for declining' })
+  @ApiProperty({
+    required: false,
+    description: 'Optional reason for declining',
+  })
   @Field({ nullable: true })
   @IsOptional()
   @IsString()

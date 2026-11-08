@@ -74,7 +74,9 @@ export class AccessTokenController {
   }
 
   @Get('bucket/:bucketId')
-  @ApiOperation({ summary: 'Get access tokens that have access to a specific bucket' })
+  @ApiOperation({
+    summary: 'Get access tokens that have access to a specific bucket',
+  })
   @ApiResponse({
     status: 200,
     description: 'Access tokens for bucket retrieved successfully',
@@ -99,7 +101,11 @@ export class AccessTokenController {
     @Param('bucketId') bucketId: string,
     @Body('name') name: string,
   ): Promise<AccessTokenResponseDto> {
-    return this.accessTokenService.createAccessTokenForBucket(userId, bucketId, name);
+    return this.accessTokenService.createAccessTokenForBucket(
+      userId,
+      bucketId,
+      name,
+    );
   }
 
   @Patch(':tokenId')
@@ -114,7 +120,11 @@ export class AccessTokenController {
     @Param('tokenId') tokenId: string,
     @Body() updateDto: UpdateAccessTokenDto,
   ): Promise<AccessTokenListDto> {
-    return this.accessTokenService.updateAccessToken(userId, tokenId, updateDto);
+    return this.accessTokenService.updateAccessToken(
+      userId,
+      tokenId,
+      updateDto,
+    );
   }
 
   @Delete(':tokenId')

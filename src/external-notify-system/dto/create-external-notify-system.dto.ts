@@ -51,21 +51,30 @@ export class CreateExternalNotifySystemDto {
   color?: string | null;
 
   @Field(() => String, { nullable: true })
-  @ApiProperty({ required: false, description: 'Auth username for the external system' })
+  @ApiProperty({
+    required: false,
+    description: 'Auth username for the external system',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(255)
   authUser?: string | null;
 
   @Field(() => String, { nullable: true })
-  @ApiProperty({ required: false, description: 'Auth password for the external system' })
+  @ApiProperty({
+    required: false,
+    description: 'Auth password for the external system',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(512)
   authPassword?: string | null;
 
   @Field(() => String, { nullable: true })
-  @ApiProperty({ required: false, description: 'Auth token for the external system' })
+  @ApiProperty({
+    required: false,
+    description: 'Auth token for the external system',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(1024)

@@ -4,7 +4,10 @@ import { In, Repository } from 'typeorm';
 import { BucketsService } from '../buckets/buckets.service';
 import { LocaleService } from '../common/services/locale.service';
 import { UrlBuilderService } from '../common/services/url-builder.service';
-import { ExecutionStatus, ExecutionType } from '../entities/entity-execution.entity';
+import {
+  ExecutionStatus,
+  ExecutionType,
+} from '../entities/entity-execution.entity';
 import { Message } from '../entities/message.entity';
 import { Notification } from '../entities/notification.entity';
 import { ServerSettingType } from '../entities/server-setting.entity';
@@ -65,7 +68,7 @@ export class PushNotificationOrchestratorService {
     private readonly usersService: UsersService,
     private readonly serverSettingsService: ServerSettingsService,
     private readonly localeService: LocaleService,
-  ) { }
+  ) {}
 
   private parseListSetting(raw?: string | null): number[] | undefined {
     if (!raw) return undefined;
@@ -78,19 +81,31 @@ export class PushNotificationOrchestratorService {
     }
   }
 
-  private buildAutoActionSettings(settings: Map<UserSettingType, any>): AutoActionSettings {
-    const defaultSnoozesRaw = settings.get(UserSettingType.DefaultSnoozes)?.valueText;
-    const defaultPostponesRaw = settings.get(UserSettingType.DefaultPostpones)?.valueText;
+  private buildAutoActionSettings(
+    settings: Map<UserSettingType, any>,
+  ): AutoActionSettings {
+    const defaultSnoozesRaw = settings.get(
+      UserSettingType.DefaultSnoozes,
+    )?.valueText;
+    const defaultPostponesRaw = settings.get(
+      UserSettingType.DefaultPostpones,
+    )?.valueText;
 
     const defaultSnoozes = this.parseListSetting(defaultSnoozesRaw);
     const defaultPostpones = this.parseListSetting(defaultPostponesRaw);
 
-    const unencryptOnBigPayload = settings.get(UserSettingType.UnencryptOnBigPayload)?.valueBool ?? false;
+    const unencryptOnBigPayload =
+      settings.get(UserSettingType.UnencryptOnBigPayload)?.valueBool ?? false;
 
     return {
-      autoAddDeleteAction: settings.get(UserSettingType.AutoAddDeleteAction)?.valueBool ?? true,
-      autoAddMarkAsReadAction: settings.get(UserSettingType.AutoAddMarkAsReadAction)?.valueBool ?? true,
-      autoAddOpenNotificationAction: settings.get(UserSettingType.AutoAddOpenNotificationAction)?.valueBool ?? false,
+      autoAddDeleteAction:
+        settings.get(UserSettingType.AutoAddDeleteAction)?.valueBool ?? true,
+      autoAddMarkAsReadAction:
+        settings.get(UserSettingType.AutoAddMarkAsReadAction)?.valueBool ??
+        true,
+      autoAddOpenNotificationAction:
+        settings.get(UserSettingType.AutoAddOpenNotificationAction)
+          ?.valueBool ?? false,
       unencryptOnBigPayload,
       defaultSnoozes,
       defaultPostpones,
@@ -141,7 +156,6 @@ export class PushNotificationOrchestratorService {
   private async getDeviceSettingsForMultipleDevices(
     devices: Array<{ deviceId: string; userId: string }>,
   ): Promise<Map<string, AutoActionSettings>> {
-
     const settingsMap = new Map<string, AutoActionSettings>();
 
     // Get all settings for all devices in parallel
@@ -162,7 +176,8 @@ export class PushNotificationOrchestratorService {
         deviceId, // Pass deviceId for device-specific settings
       );
 
-      const deviceSettings: AutoActionSettings = this.buildAutoActionSettings(settings);
+      const deviceSettings: AutoActionSettings =
+        this.buildAutoActionSettings(settings);
 
       return { deviceId, deviceSettings };
     });
@@ -198,8 +213,6 @@ export class PushNotificationOrchestratorService {
     androidSent: number;
     webSent: number;
   }> {
-
-
     // Get target devices for all users (including onlyLocal devices)
     const targetDevices = await this.userDevicesRepository.find({
       where: {
@@ -209,10 +222,13 @@ export class PushNotificationOrchestratorService {
       order: { lastUsed: 'DESC' },
     });
 
-
     // Get device-specific settings in batch (1 query per device)
-    const deviceInfoArray = targetDevices.map(d => ({ deviceId: d.id, userId: d.userId }));
-    const deviceSettingsMap = await this.getDeviceSettingsForMultipleDevices(deviceInfoArray);
+    const deviceInfoArray = targetDevices.map((d) => ({
+      deviceId: d.id,
+      userId: d.userId,
+    }));
+    const deviceSettingsMap =
+      await this.getDeviceSettingsForMultipleDevices(deviceInfoArray);
 
     // Tracking moved after processedNotifications is defined
 
@@ -228,9 +244,8 @@ export class PushNotificationOrchestratorService {
     }
 
     // Process notifications to add attachment URLs
-    const processedNotifications = this.urlBuilderService.processNotifications(
-      notifications,
-    );
+    const processedNotifications =
+      this.urlBuilderService.processNotifications(notifications);
 
     const deviceIdToDevice: Record<string, UserDevice> = Object.fromEntries(
       targetDevices.map((d) => [d.id, d]),
@@ -282,7 +297,12 @@ export class PushNotificationOrchestratorService {
       // Get device-specific settings
       const deviceSettings = deviceSettingsMap.get(device.id)!;
 
-      const result = await this.dispatchPush(notif, device, deviceSettings, skipNotificationTracking);
+      const result = await this.dispatchPush(
+        notif,
+        device,
+        deviceSettings,
+        skipNotificationTracking,
+      );
       try {
         if (result.success) {
           successCount++;
@@ -315,7 +335,7 @@ export class PushNotificationOrchestratorService {
       errors,
       androidSent,
       iosSent,
-      webSent
+      webSent,
     };
   }
 
@@ -344,7 +364,7 @@ export class PushNotificationOrchestratorService {
 
         if (now < snoozeUntil) {
           this.logger.debug(
-            `Bucket ${bucketId} is snoozed until ${snoozeUntil} for user ${userId}`,
+            `Bucket ${bucketId} is snoozed until ${snoozeUntil.toISOString()} for user ${userId}`,
           );
           return true;
         }
@@ -569,21 +589,23 @@ export class PushNotificationOrchestratorService {
     let executionStatus: ExecutionStatus = ExecutionStatus.SUCCESS;
     let executionError: string | undefined;
     let executionOutput: string | undefined;
-    let privatizedInput: string = JSON.stringify({ platform: userDevice.platform, notificationId: notification.id });
+    let privatizedInput: string = JSON.stringify({
+      platform: userDevice.platform,
+      notificationId: notification.id,
+    });
 
     try {
-      const allowUnencryptedRetryOnPayloadTooLarge = settings.unencryptOnBigPayload ?? false;
+      const allowUnencryptedRetryOnPayloadTooLarge =
+        settings.unencryptOnBigPayload ?? false;
 
       let result: { success: boolean; error?: string } = { success: false };
       let providerResponse: any;
 
       if (userDevice.platform === DevicePlatform.IOS) {
-        const { privatizedPayload, ...iosResult } = await this.iosPushService.send(
-          notification,
-          [userDevice],
-          settings,
-          { allowUnencryptedRetryOnPayloadTooLarge },
-        );
+        const { privatizedPayload, ...iosResult } =
+          await this.iosPushService.send(notification, [userDevice], settings, {
+            allowUnencryptedRetryOnPayloadTooLarge,
+          });
 
         result = { success: !!iosResult.success, error: iosResult.error };
 
@@ -609,21 +631,26 @@ export class PushNotificationOrchestratorService {
         // Build a trimmed providerResponse for EntityExecution output
         providerResponse = iosResult;
       } else if (userDevice.platform === DevicePlatform.ANDROID) {
-        const { privatizedPayload, ...androidResult } = await this.firebasePushService.send(notification, [
-          userDevice,
-        ], settings);
+        const { privatizedPayload, ...androidResult } =
+          await this.firebasePushService.send(
+            notification,
+            [userDevice],
+            settings,
+          );
         providerResponse = androidResult;
-        const ok = androidResult.success && (androidResult.successCount || 0) > 0;
-        const firstError = androidResult.results?.find((r) => !r.success)?.error;
+        const ok =
+          androidResult.success && (androidResult.successCount || 0) > 0;
+        const firstError = androidResult.results?.find(
+          (r) => !r.success,
+        )?.error;
         result = { success: ok, error: ok ? undefined : firstError };
 
         if (privatizedPayload) {
           privatizedInput = JSON.stringify(privatizedPayload);
         }
       } else if (userDevice.platform === DevicePlatform.WEB) {
-        const { privatizedPayload, ...webResult } = await this.webPushService.send(notification, [
-          userDevice,
-        ], settings);
+        const { privatizedPayload, ...webResult } =
+          await this.webPushService.send(notification, [userDevice], settings);
         providerResponse = webResult;
         const ok = !!webResult.success;
         const firstError = webResult.results?.find((r) => !r.success)?.error;
@@ -634,12 +661,16 @@ export class PushNotificationOrchestratorService {
         }
       } else {
         this.logger.warn(
-          `Unsupported platform for device ${userDevice.id}: ${userDevice.platform}`,
+          `Unsupported platform for device ${userDevice.id}: ${String(userDevice.platform)}`,
         );
         result = { success: false, error: 'Unsupported platform' };
         executionStatus = ExecutionStatus.SKIPPED;
         executionError = 'Unsupported platform';
-        privatizedInput = JSON.stringify({ platform: userDevice.platform, notificationId: notification.id, error: 'Unsupported platform' });
+        privatizedInput = JSON.stringify({
+          platform: userDevice.platform,
+          notificationId: notification.id,
+          error: 'Unsupported platform',
+        });
       }
 
       const baseOutput: any = {
@@ -720,7 +751,6 @@ export class PushNotificationOrchestratorService {
         error,
       );
 
-
       await this.entityExecutionService.create({
         type: ExecutionType.NOTIFICATION,
         status: executionStatus,
@@ -749,9 +779,7 @@ export class PushNotificationOrchestratorService {
   /**
    * Get push mode (Off/Local/Onboard/Passthrough) for a specific platform
    */
-  private async getPushMode(
-    platform: DevicePlatform,
-  ): Promise<PushMode> {
+  private async getPushMode(platform: DevicePlatform): Promise<PushMode> {
     let settingType: ServerSettingType;
 
     switch (platform) {
@@ -803,17 +831,28 @@ export class PushNotificationOrchestratorService {
 
     // Off - don't send anything (no push, no local)
     if (mode === PushMode.OFF) {
-      return { success: false, error: 'Notifications completely disabled for this platform' };
+      return {
+        success: false,
+        error: 'Notifications completely disabled for this platform',
+      };
     }
 
     // Local - device-only notifications (no server push)
     if (mode === PushMode.LOCAL) {
-      return { success: false, error: 'Local mode: notifications handled by device only' };
+      return {
+        success: false,
+        error: 'Local mode: notifications handled by device only',
+      };
     }
 
     // Onboard - use local onboard push services (APN, Firebase, WebPush)
     if (mode === PushMode.ONBOARD) {
-      return this.sendPushToSingleDeviceStateless(notification, userDevice, userSettings, skipTracking);
+      return this.sendPushToSingleDeviceStateless(
+        notification,
+        userDevice,
+        userSettings,
+        skipTracking,
+      );
     }
 
     // Passthrough - use passthrough server
@@ -826,12 +865,19 @@ export class PushNotificationOrchestratorService {
       );
 
       if (!server || !token) {
-        const error = 'Passthrough mode enabled but server or token not configured';
+        const error =
+          'Passthrough mode enabled but server or token not configured';
         this.logger.error(error);
         return { success: false, error };
       }
 
-      return this.sendViaPassthrough(server, token, notification, userDevice, skipTracking);
+      return this.sendViaPassthrough(
+        server,
+        token,
+        notification,
+        userDevice,
+        skipTracking,
+      );
     }
 
     // Should never reach here due to validation in getPushMode
@@ -869,7 +915,7 @@ export class PushNotificationOrchestratorService {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Accept': 'application/json',
+          Accept: 'application/json',
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(rest),
@@ -890,13 +936,12 @@ export class PushNotificationOrchestratorService {
             }
           }
         });
-      } catch { }
+      } catch {}
 
       const calls = tokenHeaders['x-token-calls'] ?? null;
       const maxCalls = tokenHeaders['x-token-maxcalls'] ?? null;
       const totalCalls = tokenHeaders['x-token-totalcalls'] ?? null;
       const remaining = tokenHeaders['x-token-remaining'] ?? null;
-
 
       // Parse body only if JSON
       let data: any = {};
@@ -960,7 +1005,8 @@ export class PushNotificationOrchestratorService {
                 .map((part, index) =>
                   index === 0
                     ? part.toLowerCase()
-                    : part.charAt(0).toUpperCase() + part.slice(1).toLowerCase(),
+                    : part.charAt(0).toUpperCase() +
+                      part.slice(1).toLowerCase(),
                 )
                 .join('');
 
@@ -1082,7 +1128,9 @@ export class PushNotificationOrchestratorService {
 
       return { success: false, error };
     } catch (error: any) {
-      this.logger.error(`Passthrough done | notifId=${notification.id} status=exception error=${error?.message || 'unknown'}`);
+      this.logger.error(
+        `Passthrough done | notifId=${notification.id} status=exception error=${error?.message || 'unknown'}`,
+      );
 
       // Track exception in passthrough execution
       const durationMs = Date.now() - startTime;
@@ -1093,13 +1141,16 @@ export class PushNotificationOrchestratorService {
       const fallbackInput = JSON.stringify({
         platform: userDevice.platform,
         notificationId: notification.id,
-        error: executionError
+        error: executionError,
       });
 
       // Try to get payload if buildExternalPayload was called before error
       let privatizedPassthroughInput = fallbackInput;
       try {
-        const payload = await this.buildExternalPayload(notification, userDevice);
+        const payload = await this.buildExternalPayload(
+          notification,
+          userDevice,
+        );
         privatizedPassthroughInput = JSON.stringify(payload);
       } catch {
         // If buildExternalPayload also fails, use fallback
@@ -1169,11 +1220,19 @@ export class PushNotificationOrchestratorService {
 
       // 2) Unencrypted variant (only when user/device setting allows retry)
       let unencryptedVariant:
-        | { payload: any; priority: number; topic: string | undefined; privatizedPayload: any }
+        | {
+            payload: any;
+            priority: number;
+            topic: string | undefined;
+            privatizedPayload: any;
+          }
         | undefined;
 
-      const unencryptSetting = settings.get(UserSettingType.UnencryptOnBigPayload);
-      const allowUnencryptedRetryOnPayloadTooLarge = !!unencryptSetting?.valueBool;
+      const unencryptSetting = settings.get(
+        UserSettingType.UnencryptOnBigPayload,
+      );
+      const allowUnencryptedRetryOnPayloadTooLarge =
+        !!unencryptSetting?.valueBool;
       if (allowUnencryptedRetryOnPayloadTooLarge) {
         const {
           payload: unencPayload,
@@ -1225,12 +1284,12 @@ export class PushNotificationOrchestratorService {
           },
           ...(unencryptedVariant
             ? {
-              unencrypted: {
-                payload: unencryptedVariant.payload,
-                priority: unencryptedVariant.priority,
-                topic: unencryptedVariant.topic,
-              },
-            }
+                unencrypted: {
+                  payload: unencryptedVariant.payload,
+                  priority: unencryptedVariant.priority,
+                  topic: unencryptedVariant.topic,
+                },
+              }
             : {}),
           selfDownload: {
             payload: selfPayload,
@@ -1246,11 +1305,12 @@ export class PushNotificationOrchestratorService {
     }
 
     if (device.platform === DevicePlatform.ANDROID) {
-      const { message: firebaseMessage, privatizedPayload } = await this.firebasePushService.buildFirebaseMessage(
-        notification,
-        [device.deviceToken || ''],
-        userSettings,
-      );
+      const { message: firebaseMessage, privatizedPayload } =
+        await this.firebasePushService.buildFirebaseMessage(
+          notification,
+          [device.deviceToken || ''],
+          userSettings,
+        );
       returnValue = {
         platform: DevicePlatform.ANDROID,
         privatizedPayload,
@@ -1263,7 +1323,8 @@ export class PushNotificationOrchestratorService {
 
     if (device.platform === DevicePlatform.WEB) {
       // WEB
-      const { payload: webPayload, privatizedPayload } = this.webPushService.buildWebPayload(notification, userSettings);
+      const { payload: webPayload, privatizedPayload } =
+        this.webPushService.buildWebPayload(notification, userSettings);
       returnValue = {
         platform: DevicePlatform.WEB,
         privatizedPayload,
@@ -1316,10 +1377,12 @@ export class PushNotificationOrchestratorService {
     // Deep clone notification and modify title
     const modifiedNotification = {
       ...notification,
-      message: notification.message ? {
-        ...notification.message,
-        title: `${reminderPrefix} ${notification.message.title}`,
-      } : notification.message,
+      message: notification.message
+        ? {
+            ...notification.message,
+            title: `${reminderPrefix} ${notification.message.title}`,
+          }
+        : notification.message,
     } as Notification;
 
     return modifiedNotification;
@@ -1334,7 +1397,6 @@ export class PushNotificationOrchestratorService {
     userId: string,
   ): Promise<PushResult> {
     try {
-
       // Add postponed prefix to title
       const modifiedNotification = this.addPostponedPrefix(notification);
 
@@ -1379,7 +1441,6 @@ export class PushNotificationOrchestratorService {
     userId: string,
   ): Promise<PushResult> {
     try {
-
       // Add reminder prefix to title
       const modifiedNotification = this.addReminderPrefix(notification);
 

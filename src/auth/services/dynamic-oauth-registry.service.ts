@@ -37,7 +37,7 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly urlBuilderService: UrlBuilderService,
-  ) { }
+  ) {}
 
   async onModuleInit() {
     this.logger.log('🔄 Initializing Dynamic OAuth Registry...');
@@ -119,9 +119,7 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
       const strategy = this.createStrategy(provider);
 
       if (!strategy) {
-        this.logger.warn(
-          `⚠️ Could not create strategy for provider: ${idKey}`,
-        );
+        this.logger.warn(`⚠️ Could not create strategy for provider: ${idKey}`);
         return;
       }
 
@@ -268,7 +266,9 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
         );
 
       case OAuthProviderType.APPLE: {
-        const { teamId, privateKeyPath, keyIdentifier } = JSON.parse(provider.additionalConfig || '{}');
+        const { teamId, privateKeyPath, keyIdentifier } = JSON.parse(
+          provider.additionalConfig || '{}',
+        );
         if (!privateKeyPath) {
           throw new Error('Apple privateKeyPath is not configured');
         }
@@ -287,10 +287,23 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
             scope: provider.scopes || ['name', 'email'],
           } as any,
           // Signature for AppleStrategy with passReqToCallback: (req, accessToken, refreshToken, idToken, profile, done)
-          (req: any, accessToken: string, refreshToken: string, idToken: string, profile: any, done: any) => {
+          (
+            req: any,
+            accessToken: string,
+            refreshToken: string,
+            idToken: string,
+            profile: any,
+            done: any,
+          ) => {
             // Delegate to common validate, ignoring idToken
             const validate = this.createValidateFunction(provider);
-            return (validate as any)(req, accessToken, refreshToken, profile, done);
+            return (validate as any)(
+              req,
+              accessToken,
+              refreshToken,
+              profile,
+              done,
+            );
           },
         );
       }
@@ -339,49 +352,72 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
         // Override the userProfile method to use the configured userInfoUrl
         if (provider.userInfoUrl) {
           const logger = this.logger; // Capture logger reference for closure
-          customStrategy.userProfile = function(accessToken: string, done: any) {
+          customStrategy.userProfile = function (
+            accessToken: string,
+            done: any,
+          ) {
             logger.log(`🔍 Custom userProfile called for ${provider.name}`);
             logger.debug(`Token: ${accessToken?.substring(0, 10)}...`);
             logger.debug(`UserInfo URL: ${provider.userInfoUrl}`);
-            
-            this._oauth2.get(provider.userInfoUrl!, accessToken, (err: any, body: any, res: any) => {
-              if (err) {
-                logger.error(`❌ OAuth2 userProfile error for ${provider.name}:`, err);
-                
-                // Provide specific guidance for 403 Forbidden error (insufficient scope)
-                if (err.statusCode === 403) {
-                  logger.error(`❌ UserInfo endpoint forbidden (403) - missing 'openid' scope`);
-                  logger.error(`💡 Solution: Add 'openid' scope to provider configuration in database`);
-                  logger.error(`🔧 SQL: UPDATE oauth_providers SET scopes = '["openid", "email", "profile", "name", "preferred_username"]'::jsonb WHERE additional_config->>'customTypeId' = '${provider.additionalConfig ? JSON.parse(provider.additionalConfig).customTypeId : 'unknown'}';`);
+
+            this._oauth2.get(
+              provider.userInfoUrl!,
+              accessToken,
+              (err: any, body: any, res: any) => {
+                if (err) {
+                  logger.error(
+                    `❌ OAuth2 userProfile error for ${provider.name}:`,
+                    err,
+                  );
+
+                  // Provide specific guidance for 403 Forbidden error (insufficient scope)
+                  if (err.statusCode === 403) {
+                    logger.error(
+                      `❌ UserInfo endpoint forbidden (403) - missing 'openid' scope`,
+                    );
+                    logger.error(
+                      `💡 Solution: Add 'openid' scope to provider configuration in database`,
+                    );
+                    logger.error(
+                      `🔧 SQL: UPDATE oauth_providers SET scopes = '["openid", "email", "profile", "name", "preferred_username"]'::jsonb WHERE additional_config->>'customTypeId' = '${provider.additionalConfig ? JSON.parse(provider.additionalConfig).customTypeId : 'unknown'}';`,
+                    );
+                  }
+
+                  return done(err);
                 }
-                
-                return done(err);
-              }
-              
-              logger.log(`✅ OAuth2 userProfile response received for ${provider.name}`);
-              logger.debug(`Response body: ${body}`);
-              
-              try {
-                const profile = JSON.parse(body);
-                
-                // Map standard OpenID Connect fields to what our system expects
-                if (profile.sub && !profile.id) {
-                  profile.id = profile.sub; // Use 'sub' as the user ID
+
+                logger.log(
+                  `✅ OAuth2 userProfile response received for ${provider.name}`,
+                );
+                logger.debug(`Response body: ${body}`);
+
+                try {
+                  const profile = JSON.parse(body);
+
+                  // Map standard OpenID Connect fields to what our system expects
+                  if (profile.sub && !profile.id) {
+                    profile.id = profile.sub; // Use 'sub' as the user ID
+                  }
+
+                  // Add standard fields that Passport expects
+                  profile.provider = 'custom';
+                  profile._raw = body;
+                  profile._json = profile;
+
+                  logger.log(
+                    `✅ Profile parsed successfully for ${provider.name}`,
+                  );
+                  // logger.debug(`Profile ID: ${profile.id}, Email: ${profile.email}`);
+                  done(null, profile);
+                } catch (parseError) {
+                  logger.error(
+                    `❌ Failed to parse profile JSON for ${provider.name}:`,
+                    parseError,
+                  );
+                  done(parseError);
                 }
-                
-                // Add standard fields that Passport expects
-                profile.provider = 'custom';
-                profile._raw = body;
-                profile._json = profile;
-                
-                logger.log(`✅ Profile parsed successfully for ${provider.name}`);
-                // logger.debug(`Profile ID: ${profile.id}, Email: ${profile.email}`);
-                done(null, profile);
-              } catch (parseError) {
-                logger.error(`❌ Failed to parse profile JSON for ${provider.name}:`, parseError);
-                done(parseError);
-              }
-            });
+              },
+            );
           };
         }
 
@@ -402,17 +438,25 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
       done: any,
     ) => {
       try {
-        this.logger.log(`🔐 OAuth validation started for provider: ${provider.name}`);
+        this.logger.log(
+          `🔐 OAuth validation started for provider: ${provider.name}`,
+        );
 
         // For custom providers, check if we got a valid profile from the userProfile method
         if (
           provider.type === OAuthProviderType.CUSTOM &&
           (!profile || Object.keys(profile).length === 0 || !profile.id)
         ) {
-          this.logger.error(`❌ Empty profile received from custom provider ${provider.name}`);
-          this.logger.error(`💡 Check: 1) 'openid' scope, 2) userInfoUrl, 3) provider app config`);
-          this.logger.error(`   Scopes: ${JSON.stringify(provider.scopes)} | UserInfo: ${provider.userInfoUrl}`);
-          
+          this.logger.error(
+            `❌ Empty profile received from custom provider ${provider.name}`,
+          );
+          this.logger.error(
+            `💡 Check: 1) 'openid' scope, 2) userInfoUrl, 3) provider app config`,
+          );
+          this.logger.error(
+            `   Scopes: ${JSON.stringify(provider.scopes)} | UserInfo: ${provider.userInfoUrl}`,
+          );
+
           return done(
             new Error('Empty profile received from custom OAuth provider'),
             false,
@@ -427,13 +471,19 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
             // Try to decode the state - it might be base64url or regular base64
             let stateString: string;
             try {
-              stateString = Buffer.from(req.query.state, 'base64url').toString('utf8');
+              stateString = Buffer.from(req.query.state, 'base64url').toString(
+                'utf8',
+              );
             } catch (e) {
               // Fallback to regular base64
-              const regularBase64 = req.query.state.replace(/-/g, '+').replace(/_/g, '/');
+              const regularBase64 = req.query.state
+                .replace(/-/g, '+')
+                .replace(/_/g, '/');
               const padding = 4 - (regularBase64.length % 4);
               const paddedBase64 = regularBase64 + '='.repeat(padding % 4);
-              stateString = Buffer.from(paddedBase64, 'base64').toString('utf8');
+              stateString = Buffer.from(paddedBase64, 'base64').toString(
+                'utf8',
+              );
             }
 
             const decoded = JSON.parse(stateString);
@@ -452,9 +502,13 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
                   secret: jwtSecret,
                 });
                 connectToUserId = payload.sub;
-                this.logger.log(`✅ Connection flow validated for user: ${connectToUserId}`);
+                this.logger.log(
+                  `✅ Connection flow validated for user: ${connectToUserId}`,
+                );
               } catch (tokenError) {
-                this.logger.warn(`❌ Invalid access token in connection flow: ${tokenError.message}`);
+                this.logger.warn(
+                  `❌ Invalid access token in connection flow: ${tokenError.message}`,
+                );
                 return done(
                   new Error('Invalid access token for connection flow'),
                   false,
@@ -485,18 +539,31 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
           connectToUserId, // Pass the current user ID if this is a connection flow
         );
 
-        this.logger.log(`✅ OAuth authentication successful for user: ${user.email} via ${provider.type}`);
+        this.logger.log(
+          `✅ OAuth authentication successful for user: ${user.email} via ${provider.type}`,
+        );
         return done(null, user);
       } catch (error) {
-        this.logger.error(`❌ OAuth validation failed for provider: ${provider.type}`, error);
-        
+        this.logger.error(
+          `❌ OAuth validation failed for provider: ${provider.type}`,
+          error,
+        );
+
         // If social registration is disabled, avoid throwing to let UI handle gracefully
         const isSocialDisabled =
-          (error?.message && String(error.message).includes('Social registration is disabled')) ||
-          (error?.response?.message && String(error.response.message).includes('Social registration is disabled'));
+          (error?.message &&
+            String(error.message).includes(
+              'Social registration is disabled',
+            )) ||
+          (error?.response?.message &&
+            String(error.response.message).includes(
+              'Social registration is disabled',
+            ));
 
         if (isSocialDisabled) {
-          this.logger.warn(`🚫 Social registration disabled for provider: ${provider.type}`);
+          this.logger.warn(
+            `🚫 Social registration disabled for provider: ${provider.type}`,
+          );
           return done(null, { oauthError: 'oauth_failed' } as any);
         }
 
@@ -553,7 +620,9 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
           email: profile.email,
           displayName: profile.username || profile.global_name,
           username: profile.username,
-          avatar: profile.avatar ? `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png` : undefined,
+          avatar: profile.avatar
+            ? `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png`
+            : undefined,
           firstName: profile.global_name?.split(' ')?.[0],
           lastName: profile.global_name?.split(' ')?.slice(1)?.join(' '),
         };
@@ -563,18 +632,32 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
           id: profile.id?.toString() || 'unknown',
           email: profile.emails?.[0]?.value || profile._json?.email,
           displayName: profile.displayName || profile._json?.name,
-          username: profile.username || profile._json?.name?.toLowerCase().replace(/\s/g, ''),
-          avatar: profile.photos?.[0]?.value || profile._json?.picture?.data?.url,
-          firstName: profile.name?.givenName || profile._json?.first_name || profile._json?.name?.split(' ')?.[0],
-          lastName: profile.name?.familyName || profile._json?.last_name || profile._json?.name?.split(' ')?.slice(1)?.join(' '),
+          username:
+            profile.username ||
+            profile._json?.name?.toLowerCase().replace(/\s/g, ''),
+          avatar:
+            profile.photos?.[0]?.value || profile._json?.picture?.data?.url,
+          firstName:
+            profile.name?.givenName ||
+            profile._json?.first_name ||
+            profile._json?.name?.split(' ')?.[0],
+          lastName:
+            profile.name?.familyName ||
+            profile._json?.last_name ||
+            profile._json?.name?.split(' ')?.slice(1)?.join(' '),
         };
 
       case OAuthProviderType.MICROSOFT:
         return {
           id: profile.id?.toString() || profile._json?.sub || 'unknown',
-          email: profile.emails?.[0]?.value || profile._json?.mail || profile._json?.userPrincipalName,
+          email:
+            profile.emails?.[0]?.value ||
+            profile._json?.mail ||
+            profile._json?.userPrincipalName,
           displayName: profile.displayName || profile._json?.displayName,
-          username: profile._json?.userPrincipalName?.split('@')?.[0] || profile._json?.mail?.split('@')?.[0],
+          username:
+            profile._json?.userPrincipalName?.split('@')?.[0] ||
+            profile._json?.mail?.split('@')?.[0],
           avatar: profile.photos?.[0]?.value,
           firstName: profile.name?.givenName || profile._json?.givenName,
           lastName: profile.name?.familyName || profile._json?.surname,
@@ -705,26 +788,36 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
 
   private getProviderKey(provider: OAuthProvider): string {
     let providerKey = String(provider.type || '').toLowerCase();
-    
+
     // For custom providers, use customTypeId from additionalConfig if available
-    if (provider.type === OAuthProviderType.CUSTOM && provider.additionalConfig) {
+    if (
+      provider.type === OAuthProviderType.CUSTOM &&
+      provider.additionalConfig
+    ) {
       try {
         const config = JSON.parse(provider.additionalConfig);
         if (config.customTypeId) {
           providerKey = config.customTypeId;
         } else {
           providerKey = provider.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-          this.logger.warn(`⚠️ No customTypeId for ${provider.name}, using sanitized name: ${providerKey}`);
+          this.logger.warn(
+            `⚠️ No customTypeId for ${provider.name}, using sanitized name: ${providerKey}`,
+          );
         }
       } catch (error) {
-        this.logger.error(`❌ Failed to parse additionalConfig for ${provider.name}:`, error);
+        this.logger.error(
+          `❌ Failed to parse additionalConfig for ${provider.name}:`,
+          error,
+        );
         providerKey = provider.name.toLowerCase().replace(/[^a-z0-9]/g, '');
       }
     } else if (provider.type === OAuthProviderType.CUSTOM) {
       providerKey = provider.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      this.logger.warn(`⚠️ Custom provider ${provider.name} missing additionalConfig`);
+      this.logger.warn(
+        `⚠️ Custom provider ${provider.name} missing additionalConfig`,
+      );
     }
-    
+
     return providerKey;
   }
 
@@ -740,12 +833,12 @@ export class DynamicOAuthRegistryService implements OnModuleInit {
       currentConfig.clientSecret !== newConfig.clientSecret ||
       currentConfig.callbackUrl !== newConfig.callbackUrl ||
       JSON.stringify(currentConfig.scopes) !==
-      JSON.stringify(newConfig.scopes) ||
+        JSON.stringify(newConfig.scopes) ||
       currentConfig.authorizationUrl !== newConfig.authorizationUrl ||
       currentConfig.tokenUrl !== newConfig.tokenUrl ||
       currentConfig.userInfoUrl !== newConfig.userInfoUrl ||
       JSON.stringify(currentConfig.profileFields) !==
-      JSON.stringify(newConfig.profileFields)
+        JSON.stringify(newConfig.profileFields)
     );
   }
 

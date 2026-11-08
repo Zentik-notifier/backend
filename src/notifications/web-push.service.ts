@@ -3,7 +3,10 @@ import * as webpush from 'web-push';
 import { Notification } from '../entities/notification.entity';
 import { UserDevice } from '../entities/user-device.entity';
 import { MediaType, NotificationActionType } from './notifications.types';
-import { AutoActionSettings, generateAutomaticActions } from './notification-actions.util';
+import {
+  AutoActionSettings,
+  generateAutomaticActions,
+} from './notification-actions.util';
 import { DevicePlatform } from '../users/dto';
 import { LocaleService } from '../common/services/locale.service';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
@@ -38,7 +41,12 @@ export class WebPushService {
   private async initialize(): Promise<void> {
     try {
       // Service is configured as long as web-push module is available
-      this.vapidSubject = (await this.serverSettingsService.getSettingByType(ServerSettingType.VapidSubject))?.valueText || null;
+      this.vapidSubject =
+        (
+          await this.serverSettingsService.getSettingByType(
+            ServerSettingType.VapidSubject,
+          )
+        )?.valueText || null;
       this.configured = true;
       this.logger.log('Web Push service initialized (device-level keys only)');
     } catch (err) {
@@ -62,7 +70,8 @@ export class WebPushService {
       return { success: false, results: [] };
     }
 
-    const { payload: webPayload, privatizedPayload: webPrivatizedPayload } = this.buildWebPayload(notification, userSettings);
+    const { payload: webPayload, privatizedPayload: webPrivatizedPayload } =
+      this.buildWebPayload(notification, userSettings);
     const payload = JSON.stringify(webPayload);
 
     const results: Array<{
@@ -206,7 +215,7 @@ export class WebPushService {
    */
   private privatizeWebPayload(payload: any): any {
     const privatized = { ...payload };
-    
+
     // Privatize sensitive text fields
     if (privatized.title) {
       privatized.title = `${String(privatized.title).substring(0, 5)}...`;
@@ -224,11 +233,18 @@ export class WebPushService {
       };
     }
     if (privatized.attachments) {
-      privatized.attachments = Array.isArray(privatized.attachments) && privatized.attachments.length > 0
-        ? [{ ...privatized.attachments[0], url: `${String(privatized.attachments[0]?.url || '').substring(0, 10)}...` }]
-        : privatized.attachments;
+      privatized.attachments =
+        Array.isArray(privatized.attachments) &&
+        privatized.attachments.length > 0
+          ? [
+              {
+                ...privatized.attachments[0],
+                url: `${String(privatized.attachments[0]?.url || '').substring(0, 10)}...`,
+              },
+            ]
+          : privatized.attachments;
     }
-    
+
     // Keep notificationId, bucketId, bucketIcon, bucketName, deliveryType, actions structure unchanged
     return privatized;
   }

@@ -41,7 +41,7 @@ export class SystemAccessScopesGuard implements CanActivate {
     const ip = request.ip || request.headers?.['x-forwarded-for'] || 'UNKNOWN';
 
     // Get the system access token from the request (set by SystemAccessTokenGuard)
-    const systemAccessToken = (request as any).systemAccessToken;
+    const systemAccessToken = request.systemAccessToken;
 
     if (!systemAccessToken) {
       this.logger.error(
@@ -85,4 +85,3 @@ export class SystemAccessScopesGuard implements CanActivate {
     return context.switchToHttp().getRequest();
   }
 }
-

@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { OAuthProvider, OAuthProviderType } from '../entities/oauth-provider.entity';
+import {
+  OAuthProvider,
+  OAuthProviderType,
+} from '../entities/oauth-provider.entity';
 
 export async function ensureOAuthProviders(dataSource: DataSource) {
   const logger = new Logger('OAuthProvidersSeed');
@@ -15,8 +18,8 @@ export async function ensureOAuthProviders(dataSource: DataSource) {
     {
       name: 'GitHub',
       type: OAuthProviderType.GITHUB,
-      clientId: "",
-      clientSecret: "",
+      clientId: '',
+      clientSecret: '',
       callbackUrl: `${publicUrl}/api/v1/auth/github/callback`,
       scopes: ['user:email', 'read:user'],
       iconUrl: 'https://cdn-icons-png.flaticon.com/128/1051/1051326.png',
@@ -26,19 +29,20 @@ export async function ensureOAuthProviders(dataSource: DataSource) {
     {
       name: 'Google',
       type: OAuthProviderType.GOOGLE,
-      clientId: "",
-      clientSecret: "",
+      clientId: '',
+      clientSecret: '',
       callbackUrl: `${publicUrl}/api/v1/auth/google/callback`,
       scopes: ['openid', 'email', 'profile'],
-      iconUrl: 'https://www.gstatic.com/marketing-cms/assets/images/d5/dc/cfe9ce8b4425b410b49b7f2dd3f3/g.webp=s96-fcrop64=1,00000000ffffffff-rw',
+      iconUrl:
+        'https://www.gstatic.com/marketing-cms/assets/images/d5/dc/cfe9ce8b4425b410b49b7f2dd3f3/g.webp=s96-fcrop64=1,00000000ffffffff-rw',
       color: '#FFFFFF',
       textColor: '#000000',
     },
     {
       name: 'Discord',
       type: OAuthProviderType.DISCORD,
-      clientId: "",
-      clientSecret: "",
+      clientId: '',
+      clientSecret: '',
       callbackUrl: `${publicUrl}/api/v1/auth/discord/callback`,
       scopes: ['identify', 'email'],
       iconUrl: 'https://cdn-icons-png.flaticon.com/128/5968/5968756.png',
@@ -48,8 +52,8 @@ export async function ensureOAuthProviders(dataSource: DataSource) {
     {
       name: 'Apple',
       type: OAuthProviderType.APPLE,
-      clientId: "",
-      clientSecret: "",
+      clientId: '',
+      clientSecret: '',
       callbackUrl: `${publicUrl}/api/v1/auth/apple/callback`,
       scopes: ['name', 'email'],
       iconUrl: 'https://cdn-icons-png.flaticon.com/128/5977/5977575.png',
@@ -59,8 +63,8 @@ export async function ensureOAuthProviders(dataSource: DataSource) {
     {
       name: 'Facebook',
       type: OAuthProviderType.FACEBOOK,
-      clientId: "",
-      clientSecret: "",
+      clientId: '',
+      clientSecret: '',
       callbackUrl: `${publicUrl}/api/v1/auth/facebook/callback`,
       scopes: ['email', 'public_profile'],
       iconUrl: 'https://cdn-icons-png.flaticon.com/128/733/733547.png',
@@ -71,8 +75,8 @@ export async function ensureOAuthProviders(dataSource: DataSource) {
     {
       name: 'Microsoft',
       type: OAuthProviderType.MICROSOFT,
-      clientId: "",
-      clientSecret: "",
+      clientId: '',
+      clientSecret: '',
       callbackUrl: `${publicUrl}/api/v1/auth/microsoft/callback`,
       scopes: ['user.read'],
       iconUrl: 'https://cdn-icons-png.flaticon.com/128/732/732221.png',
@@ -93,36 +97,48 @@ export async function ensureOAuthProviders(dataSource: DataSource) {
       if (existingProvider) {
         let updated = false;
 
-        if (!existingProvider.color || existingProvider.color !== providerData.color) {
+        if (
+          !existingProvider.color ||
+          existingProvider.color !== providerData.color
+        ) {
           existingProvider.color = providerData.color;
           updated = true;
         }
 
-        if (!existingProvider.textColor || existingProvider.textColor !== providerData.textColor) {
+        if (
+          !existingProvider.textColor ||
+          existingProvider.textColor !== providerData.textColor
+        ) {
           existingProvider.textColor = providerData.textColor;
           updated = true;
         }
 
-        if (!existingProvider.iconUrl || existingProvider.iconUrl !== providerData.iconUrl) {
+        if (
+          !existingProvider.iconUrl ||
+          existingProvider.iconUrl !== providerData.iconUrl
+        ) {
           existingProvider.iconUrl = providerData.iconUrl;
           updated = true;
         }
 
-        if (!existingProvider.callbackUrl || existingProvider.callbackUrl !== providerData.callbackUrl) {
+        if (
+          !existingProvider.callbackUrl ||
+          existingProvider.callbackUrl !== providerData.callbackUrl
+        ) {
           existingProvider.callbackUrl = providerData.callbackUrl;
           updated = true;
         }
 
-        if (existingProvider.scopes.join(',') !== providerData.scopes.join(',')) {
+        if (
+          existingProvider.scopes.join(',') !== providerData.scopes.join(',')
+        ) {
           existingProvider.scopes = providerData.scopes;
           updated = true;
         }
 
         if (updated) {
           await oauthProvidersRepo.save(existingProvider);
-          logger.log(
-            `Updated existing provider: ${providerData.name}`,
-          );
+          logger.log(`Updated existing provider: ${providerData.name}`);
         } else {
           logger.log(`Provider already up to date: ${providerData.name}`);
         }
@@ -149,4 +165,3 @@ export async function ensureOAuthProviders(dataSource: DataSource) {
 
   logger.log('🎯 OAuth providers processing completed');
 }
-

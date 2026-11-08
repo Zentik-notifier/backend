@@ -12,7 +12,9 @@ export class BackupInfoDto {
   path: string;
 
   @Field()
-  @ApiProperty({ description: 'The size of the backup file in human-readable format' })
+  @ApiProperty({
+    description: 'The size of the backup file in human-readable format',
+  })
   size: string;
 
   @Field()

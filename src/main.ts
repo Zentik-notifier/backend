@@ -13,7 +13,7 @@ import { EventEmitter } from 'events';
 import { createAdminUsers } from './seeds/admin-users.seed';
 import { ServerSettingsService } from './server-manager/server-settings.service';
 import { DatabaseLoggerService } from './server-manager/database-logger.service';
-import { ServerSettingType, ServerSetting } from './entities/server-setting.entity';
+import { ServerSettingType } from './entities/server-setting.entity';
 import dataSource from '../ormconfig';
 import { ensureAdminBucket } from './seeds/admin-bucket.seed';
 import { ensurePublicBucket } from './seeds/public-bucket.seed';
@@ -64,23 +64,32 @@ async function logServerSettings(serverSettingsService: ServerSettingsService) {
     }
 
     // Prepare settings summary for metadata
-    const settingsSummary = settings.reduce((acc, setting) => {
-      // Get the actual value based on the setting type
-      let value = '';
-      if (setting.valueText !== null && setting.valueText !== undefined) {
-        value = setting.valueText;
-      } else if (setting.valueBool !== null && setting.valueBool !== undefined) {
-        value = setting.valueBool.toString();
-      } else if (setting.valueNumber !== null && setting.valueNumber !== undefined) {
-        value = setting.valueNumber.toString();
-      } else {
-        value = 'null';
-      }
+    const settingsSummary = settings.reduce(
+      (acc, setting) => {
+        // Get the actual value based on the setting type
+        let value = '';
+        if (setting.valueText !== null && setting.valueText !== undefined) {
+          value = setting.valueText;
+        } else if (
+          setting.valueBool !== null &&
+          setting.valueBool !== undefined
+        ) {
+          value = setting.valueBool.toString();
+        } else if (
+          setting.valueNumber !== null &&
+          setting.valueNumber !== undefined
+        ) {
+          value = setting.valueNumber.toString();
+        } else {
+          value = 'null';
+        }
 
-      const maskedValue = maskSensitiveValue(setting.configType, value);
-      acc[setting.configType] = maskedValue;
-      return acc;
-    }, {} as Record<string, string>);
+        const maskedValue = maskSensitiveValue(setting.configType, value);
+        acc[setting.configType] = maskedValue;
+        return acc;
+      },
+      {} as Record<string, string>,
+    );
 
     // Log once with all settings in metadata
     logger.log({
@@ -88,7 +97,6 @@ async function logServerSettings(serverSettingsService: ServerSettingsService) {
       count: settings.length,
       settings: settingsSummary,
     });
-
   } catch (error) {
     logger.error('Failed to load server settings:', error);
   }
@@ -156,16 +164,22 @@ async function bootstrap() {
   // TypeORM connection pool creates "wakeup" listeners for each connection
   // With multiple concurrent requests, this can exceed the default limit of 10
   EventEmitter.defaultMaxListeners = 50;
-  logger.log(`🔧 Set EventEmitter defaultMaxListeners to ${EventEmitter.defaultMaxListeners}`);
+  logger.log(
+    `🔧 Set EventEmitter defaultMaxListeners to ${EventEmitter.defaultMaxListeners}`,
+  );
 
   // Log very first step before any initialization
   logger.log('🏁 Zentik Backend initialization started');
 
   logger.log(`📋 Environment: ${process.env.NODE_ENV || 'development'}`);
   logger.log(`🗄️  Database type: ${process.env.DB_TYPE || 'postgres'}`);
-  logger.log(`🔌 Database host: ${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}`);
+  logger.log(
+    `🔌 Database host: ${process.env.DB_HOST || 'localhost'}:${process.env.DB_PORT || '5432'}`,
+  );
   logger.log(`📦 Database name: ${process.env.DB_NAME || 'zentik'}`);
-  logger.log(`🔧 Synchronize: ${process.env.DB_SYNCHRONIZE === 'true' ? 'enabled' : 'disabled'}`);
+  logger.log(
+    `🔧 Synchronize: ${process.env.DB_SYNCHRONIZE === 'true' ? 'enabled' : 'disabled'}`,
+  );
 
   // Run migrations before creating the app
   await runMigrations();
@@ -179,11 +193,7 @@ async function bootstrap() {
   logger.log('✅ NestJS application created successfully');
 
   app.setGlobalPrefix(API_PREFIX, {
-    exclude: [
-      'message',
-      'template',
-      'transform',
-    ],
+    exclude: ['message', 'template', 'transform'],
   });
 
   const bodyLimit = process.env.BODY_PARSER_LIMIT ?? '10mb';
@@ -219,9 +229,12 @@ async function bootstrap() {
   // Get CORS configuration from ServerSettings
   const serverSettingsService = app.get(ServerSettingsService);
 
-  const corsOrigin = (await serverSettingsService.getSettingByType(ServerSettingType.CorsOrigin))?.valueText
-    ?? '*';
-  const corsCredentialsSetting = await serverSettingsService.getSettingByType(ServerSettingType.CorsCredentials);
+  const corsOrigin =
+    (await serverSettingsService.getSettingByType(ServerSettingType.CorsOrigin))
+      ?.valueText ?? '*';
+  const corsCredentialsSetting = await serverSettingsService.getSettingByType(
+    ServerSettingType.CorsCredentials,
+  );
   const corsCredentials = corsCredentialsSetting?.valueBool ?? true;
 
   app.enableCors({
@@ -428,7 +441,7 @@ export async function restartApplication(): Promise<void> {
     logger.log('✅ Application closed successfully');
 
     // Wait a moment to ensure cleanup
-    await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise((resolve) => setTimeout(resolve, 500));
 
     // Bootstrap a new instance
     await bootstrap();

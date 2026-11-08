@@ -11,8 +11,11 @@ export class AuthentikParser implements IBuiltinParser {
   readonly description =
     'Parser for Authentik notifications - handles login, logout, registration, update available and other events';
 
-  async parse(payload: any, options?: ParserOptions): Promise<CreateMessageDto> {
-    return new Promise(resolve => resolve(this.syncParse(payload, options)));
+  async parse(
+    payload: any,
+    options?: ParserOptions,
+  ): Promise<CreateMessageDto> {
+    return new Promise((resolve) => resolve(this.syncParse(payload, options)));
   }
 
   private syncParse(payload: any, options?: ParserOptions): CreateMessageDto {
@@ -47,7 +50,9 @@ export class AuthentikParser implements IBuiltinParser {
   }
 
   async validate(payload: any, options?: ParserOptions): Promise<boolean> {
-    return new Promise(resolve => resolve(this.syncValidate(payload, options)));
+    return new Promise((resolve) =>
+      resolve(this.syncValidate(payload, options)),
+    );
   }
 
   private syncValidate(payload: any, options?: ParserOptions): boolean {

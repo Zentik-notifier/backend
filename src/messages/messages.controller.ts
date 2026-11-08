@@ -14,7 +14,7 @@ import {
   UnauthorizedException,
   UploadedFile,
   UseGuards,
-  UseInterceptors
+  UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -41,10 +41,7 @@ import { CreateMessageDto } from './dto/create-message.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 
 import { CombineMessageSources } from './decorators/combine-message-sources.decorator';
-import {
-  MessagesStreamService,
-  StreamEvent,
-} from './messages-stream.service';
+import { MessagesStreamService, StreamEvent } from './messages-stream.service';
 import { MessagesService } from './messages.service';
 
 const POLL_TIMEOUT_MS = 28_000;
@@ -93,7 +90,8 @@ export class MessagesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Access token does not have permission to create messages in this bucket',
+    description:
+      'Access token does not have permission to create messages in this bucket',
   })
   async create(
     @GetUser('id') userId: string | undefined,
@@ -123,7 +121,8 @@ export class MessagesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Attachments are currently disabled or access token does not have permission',
+    description:
+      'Attachments are currently disabled or access token does not have permission',
   })
   async createWithAttachment(
     @GetUser('id') userId: string,
@@ -174,7 +173,8 @@ export class MessagesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Access token does not have permission to create messages in this bucket',
+    description:
+      'Access token does not have permission to create messages in this bucket',
   })
   @ApiBody({ type: CreateMessageDto })
   async sendMessage(
@@ -213,7 +213,8 @@ export class MessagesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Access token does not have permission to create messages in this bucket',
+    description:
+      'Access token does not have permission to create messages in this bucket',
   })
   @ApiResponse({
     status: 404,
@@ -234,14 +235,16 @@ export class MessagesController {
     // MagicCodeGuard should have resolved magicCode to bucketId, but we check both
     const resolvedBucketId = bucketId || magicCode;
     if (!resolvedBucketId) {
-      throw new BadRequestException('Parameter "bucketId" or "magicCode" is required');
+      throw new BadRequestException(
+        'Parameter "bucketId" or "magicCode" is required',
+      );
     }
 
     // Extract request info for error logging
     const method = request.method || 'POST';
     const url = request.url || 'UNKNOWN';
     const ip = request.ip || request.headers?.['x-forwarded-for'] || 'UNKNOWN';
-    
+
     try {
       const result = await this.messagesService.transformAndCreate(
         parserName,
@@ -256,9 +259,7 @@ export class MessagesController {
           `Message created successfully | MessageId: ${result.message.id} | Parser: ${parserName} | Notifications: ${result.notificationsCount}`,
         );
       } else {
-        this.logger.log(
-          `Parser skipped (no content) | Parser: ${parserName}`,
-        );
+        this.logger.log(`Parser skipped (no content) | Parser: ${parserName}`);
       }
 
       // If parser was skipped, return undefined (will result in 204 No Content)
@@ -266,18 +267,18 @@ export class MessagesController {
     } catch (error: any) {
       // Determine status code
       const statusCode = error.status || error.statusCode || 500;
-      
+
       // Log error with details
       const payloadPreview = JSON.stringify(payload).substring(0, 200);
       this.logger.error(
         `Error ${statusCode} | Parser: ${parserName} | BucketId: ${resolvedBucketId} | UserId: ${userId} | IP: ${ip} | Method: ${method} | URL: ${url} | Error: ${error.message} | Payload: ${payloadPreview}`,
       );
-      
+
       // Log stack trace for 500 errors
       if (statusCode === 500) {
         this.logger.error(`Stack trace: ${error.stack}`);
       }
-      
+
       // Re-throw to maintain existing behavior
       throw error;
     }
@@ -312,7 +313,8 @@ export class MessagesController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Access token does not have permission to create messages in this bucket',
+    description:
+      'Access token does not have permission to create messages in this bucket',
   })
   @ApiResponse({
     status: 404,
@@ -333,7 +335,9 @@ export class MessagesController {
     // MagicCodeGuard should have resolved magicCode to bucketId, but we check both
     const resolvedBucketId = bucketId || magicCode;
     if (!resolvedBucketId) {
-      throw new BadRequestException('Parameter "bucketId" or "magicCode" is required');
+      throw new BadRequestException(
+        'Parameter "bucketId" or "magicCode" is required',
+      );
     }
 
     // Initialize template data
@@ -349,7 +353,10 @@ export class MessagesController {
 
     // Helper function to parse JSON strings
     const parseIfJson = (value: any): any => {
-      if (typeof value === 'string' && (value.trim().startsWith('{') || value.trim().startsWith('['))) {
+      if (
+        typeof value === 'string' &&
+        (value.trim().startsWith('{') || value.trim().startsWith('['))
+      ) {
         try {
           return JSON.parse(value);
         } catch (e) {
@@ -370,7 +377,9 @@ export class MessagesController {
           queryParams[key] !== undefined &&
           queryParams[key] !== null
         ) {
-          createMessageDto[key as keyof CreateMessageDto] = parseIfJson(queryParams[key]);
+          createMessageDto[key as keyof CreateMessageDto] = parseIfJson(
+            queryParams[key],
+          );
         }
       });
     }
@@ -384,7 +393,9 @@ export class MessagesController {
           headers[key] !== null
         ) {
           const cleanKey = key.replace('x-message-', '');
-          createMessageDto[cleanKey as keyof CreateMessageDto] = parseIfJson(headers[key]);
+          createMessageDto[cleanKey as keyof CreateMessageDto] = parseIfJson(
+            headers[key],
+          );
         }
       });
     }
@@ -427,7 +438,8 @@ export class MessagesController {
   @Get('stream')
   @UseGuards(JwtOrAccessTokenGuard)
   @ApiOperation({
-    summary: 'SSE stream of new messages for the current user (optional bucketId or bucket name query)',
+    summary:
+      'SSE stream of new messages for the current user (optional bucketId or bucket name query)',
   })
   async stream(
     @Res({ passthrough: false }) res: Response,
@@ -453,13 +465,17 @@ export class MessagesController {
     const KEEPALIVE_INTERVAL_MS = 25_000;
     const keepaliveId = setInterval(() => {
       if (res.writableEnded) return;
-      writeEvent('keepalive', { event: 'keepalive', time: Math.floor(Date.now() / 1000) });
+      writeEvent('keepalive', {
+        event: 'keepalive',
+        time: Math.floor(Date.now() / 1000),
+      });
     }, KEEPALIVE_INTERVAL_MS);
 
-    const iterator = this.subscriptionService.messageCreated() as AsyncIterable<{
-      userId: string;
-      messageCreated?: { bucketId?: string } & Record<string, unknown>;
-    }>;
+    const iterator =
+      this.subscriptionService.messageCreated() as AsyncIterable<{
+        userId: string;
+        messageCreated?: { bucketId?: string } & Record<string, unknown>;
+      }>;
     let closed = false;
     res.on('close', () => {
       closed = true;
@@ -472,8 +488,17 @@ export class MessagesController {
         if (payload?.userId !== userId) continue;
         const message = payload.messageCreated;
         if (!message) continue;
-        if (bucketId != null && bucketId !== '' && message.bucketId !== bucketId) continue;
-        const data = { ...message, event: 'message', time: Math.floor(Date.now() / 1000) };
+        if (
+          bucketId != null &&
+          bucketId !== '' &&
+          message.bucketId !== bucketId
+        )
+          continue;
+        const data = {
+          ...message,
+          event: 'message',
+          time: Math.floor(Date.now() / 1000),
+        };
         writeEvent('message', data as Record<string, unknown>);
       }
     } catch (err) {
@@ -500,7 +525,11 @@ export class MessagesController {
       ? await this.bucketsService.resolveBucketIdForUser(userId, bucketIdParam)
       : undefined;
     const since = this.parseStreamSince(sinceParam);
-    const events = this.streamService.getEvents(userId, bucketId ?? undefined, since);
+    const events = this.streamService.getEvents(
+      userId,
+      bucketId ?? undefined,
+      since,
+    );
     if (events.length > 0) {
       const nextSince = Math.max(...events.map((e) => e.at));
       return { events: events.map(streamEventToDto), nextSince };
@@ -537,9 +566,7 @@ interface StreamEventDto {
   messageId?: string;
 }
 
-function streamEventToDto(
-  e: StreamEvent,
-): StreamEventDto {
+function streamEventToDto(e: StreamEvent): StreamEventDto {
   const dto: StreamEventDto = { at: e.at, type: e.type };
   if (e.message) dto.message = e.message;
   if (e.messageId) dto.messageId = e.messageId;

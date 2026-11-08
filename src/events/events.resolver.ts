@@ -1,13 +1,9 @@
-import { UseGuards, ForbiddenException } from '@nestjs/common';
+import { UseGuards } from '@nestjs/common';
 import { Args, Query, Resolver } from '@nestjs/graphql';
 import { AdminOnlyGuard } from '../auth/guards/admin-only.guard';
 import { Event } from '../entities';
 import { EventsService } from './events.service';
-import {
-  EventsQueryDto,
-  EventsResponseDto,
-  EventsPaginatedQueryDto,
-} from './dto';
+import { EventsQueryDto, EventsResponseDto } from './dto';
 import { JwtOrAccessTokenGuard } from '../auth/guards/jwt-or-access-token.guard';
 
 @Resolver(() => Event)

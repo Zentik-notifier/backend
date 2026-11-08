@@ -75,7 +75,11 @@ describe('MessagesController', () => {
   };
 
   const mockGraphQLSubscriptionService = {
-    messageCreated: jest.fn().mockReturnValue({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ value: null, done: true }) }) }),
+    messageCreated: jest.fn().mockReturnValue({
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.resolve({ value: null, done: true }),
+      }),
+    }),
   };
 
   const mockMessagesStreamService = {
@@ -102,8 +106,12 @@ describe('MessagesController', () => {
         {
           provide: BucketsService,
           useValue: {
-            calculateBucketPermissions: jest.fn().mockResolvedValue({ canWrite: true, canRead: true }),
-            findOne: jest.fn().mockResolvedValue({ id: 'bucket-1', name: 'Test' }),
+            calculateBucketPermissions: jest
+              .fn()
+              .mockResolvedValue({ canWrite: true, canRead: true }),
+            findOne: jest
+              .fn()
+              .mockResolvedValue({ id: 'bucket-1', name: 'Test' }),
           },
         },
         {

@@ -61,8 +61,7 @@ export function messageToGotifyPayload(
     payload.title = message.title;
   }
 
-  payload.priority =
-    DELIVERY_TO_GOTIFY_PRIORITY[message.deliveryType] ?? 5;
+  payload.priority = DELIVERY_TO_GOTIFY_PRIORITY[message.deliveryType] ?? 5;
 
   const extras: Record<string, unknown> = {
     [GOTIFY_ZENTIK_EXTRA_KEY]: GOTIFY_ZENTIK_EXTRA_VALUE,

@@ -55,7 +55,10 @@ export class Changelog {
   @Field(() => Boolean, {
     description: 'Whether this changelog is active and should be shown',
   })
-  @ApiProperty({ description: 'Whether this changelog is active', default: true })
+  @ApiProperty({
+    description: 'Whether this changelog is active',
+    default: true,
+  })
   @Column({ type: 'boolean', default: true })
   active: boolean;
 

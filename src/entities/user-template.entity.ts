@@ -50,7 +50,10 @@ export class UserTemplate {
   input?: string;
 
   @Field({ nullable: true })
-  @ApiProperty({ required: false, description: 'Output data from the template' })
+  @ApiProperty({
+    required: false,
+    description: 'Output data from the template',
+  })
   @Column({ type: 'text', nullable: true })
   output?: string;
 

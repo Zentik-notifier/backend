@@ -60,7 +60,9 @@ describe('InviteCodeService', () => {
           useValue: {
             hasPermissions: jest.fn().mockResolvedValue(true),
             hasPermissionsForInviteCode: jest.fn().mockResolvedValue(false),
-            grantPermissions: jest.fn().mockResolvedValue({} as EntityPermission),
+            grantPermissions: jest
+              .fn()
+              .mockResolvedValue({} as EntityPermission),
             findPermission: jest.fn().mockResolvedValue({
               id: 'perm-1',
               inviteCodeId: null,
@@ -124,9 +126,9 @@ describe('InviteCodeService', () => {
         .spyOn(entityPermissionService, 'hasPermissions')
         .mockResolvedValue(false);
 
-      await expect(
-        service.createInviteCode(input, 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.createInviteCode(input, 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should throw BadRequestException if expiration date is in the past', async () => {
@@ -137,9 +139,9 @@ describe('InviteCodeService', () => {
         expiresAt: new Date(Date.now() - 1000).toISOString(),
       };
 
-      await expect(
-        service.createInviteCode(input, 'user-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.createInviteCode(input, 'user-1')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -208,7 +210,9 @@ describe('InviteCodeService', () => {
       const result = await service.redeemInviteCode('ABC123DEF456', 'user-2');
 
       expect(result.success).toBe(false);
-      expect(result.error).toBe('You already have all the permissions this invite code would grant');
+      expect(result.error).toBe(
+        'You already have all the permissions this invite code would grant',
+      );
     });
   });
 
@@ -268,9 +272,9 @@ describe('InviteCodeService', () => {
     it('should throw NotFoundException if code does not exist', async () => {
       jest.spyOn(inviteCodeRepository, 'findOne').mockResolvedValue(null);
 
-      await expect(service.deleteInviteCode('code-1', 'user-1')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.deleteInviteCode('code-1', 'user-1'),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('should throw BadRequestException if user does not have ADMIN permission', async () => {
@@ -278,10 +282,9 @@ describe('InviteCodeService', () => {
         .spyOn(entityPermissionService, 'hasPermissions')
         .mockResolvedValue(false);
 
-      await expect(service.deleteInviteCode('code-1', 'user-1')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.deleteInviteCode('code-1', 'user-1'),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });
-

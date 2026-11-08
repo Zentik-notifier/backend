@@ -24,7 +24,8 @@ export enum OAuthProviderType {
 // GraphQL registrations
 registerEnumType(OAuthProviderType, {
   name: 'OAuthProviderType',
-  description: 'Type of OAuth provider (GitHub, Google, Discord, Apple, Facebook, Microsoft, or custom)',
+  description:
+    'Type of OAuth provider (GitHub, Google, Discord, Apple, Facebook, Microsoft, or custom)',
 });
 
 @ObjectType()
@@ -45,7 +46,6 @@ export class OAuthProvider {
     description:
       'The unique identifier for the provider (e.g., github, google, custom)',
   })
-
   @Field(() => OAuthProviderType)
   @ApiProperty({
     enum: OAuthProviderType,

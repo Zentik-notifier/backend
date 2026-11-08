@@ -696,8 +696,12 @@ describe('ServarrParser', () => {
 
       expect(result.title).toBe('🔄 Radarr Updated');
       expect(result.subtitle).toBe('Application Update');
-      expect(result.body).toContain('Radarr has been updated from 5.27.5.10198 to 5.28.0.10274');
-      expect(result.body).toContain('Radarr updated from 5.27.5.10198 to 5.28.0.10274');
+      expect(result.body).toContain(
+        'Radarr has been updated from 5.27.5.10198 to 5.28.0.10274',
+      );
+      expect(result.body).toContain(
+        'Radarr updated from 5.27.5.10198 to 5.28.0.10274',
+      );
       expect(result.body).toContain('Application URL: http://radarr.local');
       expect(result.deliveryType).toBe(NotificationDeliveryType.NORMAL);
     });

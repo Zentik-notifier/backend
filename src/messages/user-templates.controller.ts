@@ -18,10 +18,7 @@ import {
 import { GetUser } from '../auth/decorators/get-user.decorator';
 import { JwtOrAccessTokenGuard } from '../auth/guards/jwt-or-access-token.guard';
 import { UserTemplate } from '../entities/user-template.entity';
-import {
-  CreateUserTemplateDto,
-  UpdateUserTemplateDto,
-} from './dto';
+import { CreateUserTemplateDto, UpdateUserTemplateDto } from './dto';
 import { UserTemplatesService } from './user-templates.service';
 
 @ApiTags('User Templates')
@@ -29,9 +26,7 @@ import { UserTemplatesService } from './user-templates.service';
 @UseGuards(JwtOrAccessTokenGuard)
 @ApiBearerAuth()
 export class UserTemplatesController {
-  constructor(
-    private readonly userTemplatesService: UserTemplatesService,
-  ) {}
+  constructor(private readonly userTemplatesService: UserTemplatesService) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new user template' })
@@ -52,7 +47,9 @@ export class UserTemplatesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all user templates for the authenticated user' })
+  @ApiOperation({
+    summary: 'Get all user templates for the authenticated user',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of user templates',

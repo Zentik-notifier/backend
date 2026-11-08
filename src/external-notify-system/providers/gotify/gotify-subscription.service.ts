@@ -1,4 +1,10 @@
-import { Inject, Injectable, Logger, OnModuleInit, forwardRef } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleInit,
+  forwardRef,
+} from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Not, Repository } from 'typeorm';
@@ -180,14 +186,14 @@ export class GotifySubscriptionService implements OnModuleInit {
       });
 
       ws.on('message', (data: Buffer | Buffer[]) => {
-        const raw = Buffer.isBuffer(data) ? data.toString('utf-8') : Buffer.concat(data as Buffer[]).toString('utf-8');
+        const raw = Buffer.isBuffer(data)
+          ? data.toString('utf-8')
+          : Buffer.concat(data).toString('utf-8');
         try {
           const msg = JSON.parse(raw) as GotifyIncomingMessage;
           if (msg?.id != null && msg?.appid != null) {
             this.handleMessage(system, msg).catch((err) =>
-              this.logger.error(
-                `Gotify handle message error: ${err?.message}`,
-              ),
+              this.logger.error(`Gotify handle message error: ${err?.message}`),
             );
           }
         } catch (_) {
@@ -215,7 +221,7 @@ export class GotifySubscriptionService implements OnModuleInit {
             `Gotify stream requires a client token (create one under Gotify "Clients"), not an application token.`,
           );
         }
-        reject(err);
+        reject(err instanceof Error ? err : new Error(String(err)));
       });
     });
   }
@@ -224,7 +230,8 @@ export class GotifySubscriptionService implements OnModuleInit {
     system: ExternalNotifySystem,
     gotify: GotifyIncomingMessage,
   ): Promise<void> {
-    if (gotify.extras?.[GOTIFY_ZENTIK_EXTRA_KEY] === GOTIFY_ZENTIK_EXTRA_VALUE) return;
+    if (gotify.extras?.[GOTIFY_ZENTIK_EXTRA_KEY] === GOTIFY_ZENTIK_EXTRA_VALUE)
+      return;
     if (this.isPublishedByUs(system.id, gotify.id)) return;
 
     const buckets = await this.bucketRepo.find({
