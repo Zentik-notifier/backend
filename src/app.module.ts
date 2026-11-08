@@ -1,3 +1,4 @@
+import { SensitiveFieldsSerializerInterceptor } from './common/interceptors/sensitive-fields-serializer.interceptor';
 import { Module, Logger } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -56,16 +57,24 @@ import { ExternalNotifySystemModule } from './external-notify-system/external-no
         // Ensure server settings (including rate limit) are initialized from env/defaults
         await serverSettingsService.initializeFromEnv();
 
-        const ttlMsSetting = await serverSettingsService.getSettingByType(ServerSettingType.RateLimitTtlMs);
-        const limitSetting = await serverSettingsService.getSettingByType(ServerSettingType.RateLimitLimit);
-        const blockMsSetting = await serverSettingsService.getSettingByType(ServerSettingType.RateLimitBlockMs);
+        const ttlMsSetting = await serverSettingsService.getSettingByType(
+          ServerSettingType.RateLimitTtlMs,
+        );
+        const limitSetting = await serverSettingsService.getSettingByType(
+          ServerSettingType.RateLimitLimit,
+        );
+        const blockMsSetting = await serverSettingsService.getSettingByType(
+          ServerSettingType.RateLimitBlockMs,
+        );
 
         const ttlMs = ttlMsSetting?.valueNumber ?? 60_000;
         const limit = limitSetting?.valueNumber ?? 100;
         const blockMs = blockMsSetting?.valueNumber;
 
         const logger = new Logger('ThrottlerConfig');
-        logger.log(`Rate limit configuration: ttlMs=${ttlMs}, limit=${limit}, blockMs=${blockMs ?? 'none'}`);
+        logger.log(
+          `Rate limit configuration: ttlMs=${ttlMs}, limit=${limit}, blockMs=${blockMs ?? 'none'}`,
+        );
 
         const common = blockMs ? { blockDuration: blockMs } : {};
 
@@ -109,6 +118,10 @@ import { ExternalNotifySystemModule } from './external-notify-system/external-no
       provide: 'APP_INTERCEPTOR',
       useClass: HttpLoggingInterceptor,
     },
+    {
+      provide: 'APP_INTERCEPTOR',
+      useClass: SensitiveFieldsSerializerInterceptor,
+    },
   ],
 })
-export class AppModule { }
+export class AppModule {}

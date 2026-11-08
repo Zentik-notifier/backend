@@ -109,7 +109,8 @@ export class MessagesService {
     if (isMagicCode(bucketIdOrName)) {
       const userBucket = await this.userBucketRepository.findOne({
         where: { magicCode: bucketIdOrName },
-        relations: ['bucket'],
+        // bucket.user is required so permission checks can detect the owner
+        relations: ['bucket', 'bucket.user'],
       });
 
       if (!userBucket || !userBucket.bucket) {

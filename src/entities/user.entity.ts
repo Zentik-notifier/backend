@@ -1,5 +1,6 @@
 import { Field, ID, ObjectType } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
+import { Exclude } from 'class-transformer';
 import {
   Column,
   CreateDateColumn,
@@ -37,7 +38,9 @@ export class User {
   @Column({ unique: true })
   username: string;
 
-  // Password field is excluded from GraphQL schema (no @Field decorator)
+  // Never serialized: excluded from GraphQL (no @Field) and from REST
+  // responses (@Exclude + global SensitiveFieldsSerializerInterceptor).
+  @Exclude()
   @Column({ nullable: true })
   password: string;
 
@@ -79,23 +82,19 @@ export class User {
   @UpdateDateColumn()
   updatedAt: Date;
 
-  @Field(() => String, { nullable: true })
-  @ApiProperty({ required: false })
+  @Exclude()
   @Column({ type: 'text', nullable: true })
   resetToken: string | null;
 
-  @Field(() => Date, { nullable: true })
-  @ApiProperty({ required: false })
+  @Exclude()
   @Column({ type: 'timestamp', nullable: true })
   resetTokenRequestedAt: Date | null;
 
-  @Field(() => String, { nullable: true })
-  @ApiProperty({ required: false })
+  @Exclude()
   @Column({ type: 'text', nullable: true })
   emailConfirmationToken: string | null;
 
-  @Field(() => Date, { nullable: true })
-  @ApiProperty({ required: false })
+  @Exclude()
   @Column({ type: 'timestamp', nullable: true })
   emailConfirmationTokenRequestedAt: Date | null;
 
@@ -144,10 +143,8 @@ export class User {
   templates: UserTemplate[];
 
   @Field(() => [ExternalNotifySystem], { nullable: true })
-  @OneToMany(
-    () => ExternalNotifySystem,
-    (system) => system.user,
-    { cascade: true },
-  )
+  @OneToMany(() => ExternalNotifySystem, (system) => system.user, {
+    cascade: true,
+  })
   externalNotifySystems: ExternalNotifySystem[];
 }

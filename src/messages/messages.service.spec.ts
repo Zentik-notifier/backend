@@ -292,10 +292,23 @@ describe('MessagesService', () => {
         {
           provide: UrlBuilderService,
           useValue: {
-            buildAttachmentUrl: jest.fn().mockImplementation((id: string) => `/api/v1/attachments/${id}/download/public`),
-            buildThumbnailUrl: jest.fn().mockImplementation((id: string) => `/api/v1/attachments/${id}/thumbnail?size=medium`),
+            buildAttachmentUrl: jest
+              .fn()
+              .mockImplementation(
+                (id: string) => `/api/v1/attachments/${id}/download/public`,
+              ),
+            buildThumbnailUrl: jest
+              .fn()
+              .mockImplementation(
+                (id: string) =>
+                  `/api/v1/attachments/${id}/thumbnail?size=medium`,
+              ),
             processNotifications: jest.fn().mockImplementation((x: any) => x),
-            buildUrl: jest.fn().mockImplementation((p: string) => `/api/v1${p.startsWith('/')?p:`/${p}`}`),
+            buildUrl: jest
+              .fn()
+              .mockImplementation(
+                (p: string) => `/api/v1${p.startsWith('/') ? p : `/${p}`}`,
+              ),
           },
         },
         {
@@ -348,11 +361,9 @@ describe('MessagesService', () => {
         attachmentUuids: [],
       });
       expect(messagesRepository.save).toHaveBeenCalled();
-      expect(pushOrchestrator.createNotificationsForMessage).toHaveBeenCalledWith(
-        expect.any(Object),
-        'user-1',
-        [],
-      );
+      expect(
+        pushOrchestrator.createNotificationsForMessage,
+      ).toHaveBeenCalledWith(expect.any(Object), 'user-1', []);
       expect(result.message).toEqual(mockMessage);
     });
 
@@ -383,22 +394,22 @@ describe('MessagesService', () => {
         attachmentUuids: [],
       });
       expect(messagesRepository.save).toHaveBeenCalled();
-      expect(pushOrchestrator.createNotificationsForMessage).toHaveBeenCalledWith(
-        expect.any(Object),
+      expect(
+        pushOrchestrator.createNotificationsForMessage,
+      ).toHaveBeenCalledWith(expect.any(Object), 'user-1', [
         'user-1',
-        ['user-1', 'user-2', 'user-3'],
-      );
+        'user-2',
+        'user-3',
+      ]);
       expect(result.message).toEqual(mockMessage);
     });
 
     it('should create a message without userIds filter when not specified', async () => {
       const result = await service.create(mockCreateMessageDto, 'user-1');
 
-      expect(pushOrchestrator.createNotificationsForMessage).toHaveBeenCalledWith(
-        expect.any(Object),
-        'user-1',
-        [],
-      );
+      expect(
+        pushOrchestrator.createNotificationsForMessage,
+      ).toHaveBeenCalledWith(expect.any(Object), 'user-1', []);
       expect(result.message).toEqual(mockMessage);
     });
 
@@ -423,11 +434,9 @@ describe('MessagesService', () => {
         }),
       );
       expect(messagesRepository.save).toHaveBeenCalled();
-      expect(pushOrchestrator.createNotificationsForMessage).toHaveBeenCalledWith(
-        expect.any(Object),
-        'user-1',
-        [],
-      );
+      expect(
+        pushOrchestrator.createNotificationsForMessage,
+      ).toHaveBeenCalledWith(expect.any(Object), 'user-1', []);
       expect(result.message).toEqual(mockMessage);
     });
 
@@ -462,11 +471,9 @@ describe('MessagesService', () => {
         attachmentUuids: [],
       });
       expect(messagesRepository.save).toHaveBeenCalled();
-      expect(pushOrchestrator.createNotificationsForMessage).toHaveBeenCalledWith(
-        expect.any(Object),
-        'user-1',
-        [],
-      );
+      expect(
+        pushOrchestrator.createNotificationsForMessage,
+      ).toHaveBeenCalledWith(expect.any(Object), 'user-1', []);
       expect(result.message).toEqual(mockMessage);
     });
   });
@@ -623,6 +630,33 @@ describe('MessagesService', () => {
       ).rejects.toThrow(
         "Bucket with ID or name 'nonexistent' not found or you do not have access to it",
       );
+    });
+  });
+
+  describe('findBucketByIdOrName with a magic code', () => {
+    it('loads the bucket owner so the owner is granted write permission', async () => {
+      const userBucketRepo = module.get(getRepositoryToken(UserBucket));
+      const owner = { id: 'owner-1' } as User;
+      // Behaves like the DB: bucket.user is only populated when requested
+      jest.spyOn(userBucketRepo, 'findOne').mockImplementation(
+        async (options: any) =>
+          ({
+            userId: 'owner-1',
+            bucket: {
+              id: 'bucket-1',
+              ...(options.relations?.includes('bucket.user')
+                ? { user: owner }
+                : {}),
+            },
+          }) as any,
+      );
+
+      const bucket = await service['findBucketByIdOrName'](
+        'abcdef12',
+        'owner-1',
+      );
+
+      expect(bucket.user?.id).toBe('owner-1');
     });
   });
 
@@ -789,14 +823,12 @@ describe('MessagesService', () => {
 
       const result = await service.create(createMessageDto, 'user-1');
 
-      expect(pushOrchestrator.createNotificationsForMessage).toHaveBeenCalledWith(
-        expect.any(Object),
-        'user-1',
-        [
-          '550e8400-e29b-41d4-a716-446655440000',
-          '550e8400-e29b-41d4-a716-446655440001',
-        ],
-      );
+      expect(
+        pushOrchestrator.createNotificationsForMessage,
+      ).toHaveBeenCalledWith(expect.any(Object), 'user-1', [
+        '550e8400-e29b-41d4-a716-446655440000',
+        '550e8400-e29b-41d4-a716-446655440001',
+      ]);
       expect(result.message).toEqual(mockMessage);
     });
 
@@ -849,14 +881,12 @@ describe('MessagesService', () => {
           bucketId: 'bucket-1', // Should use the actual bucket ID
         }),
       );
-      expect(pushOrchestrator.createNotificationsForMessage).toHaveBeenCalledWith(
-        expect.any(Object),
-        'user-1',
-        [
-          '550e8400-e29b-41d4-a716-446655440000',
-          '550e8400-e29b-41d4-a716-446655440001',
-        ],
-      );
+      expect(
+        pushOrchestrator.createNotificationsForMessage,
+      ).toHaveBeenCalledWith(expect.any(Object), 'user-1', [
+        '550e8400-e29b-41d4-a716-446655440000',
+        '550e8400-e29b-41d4-a716-446655440001',
+      ]);
       expect(result.message).toEqual(mockMessage);
     });
   });
@@ -1219,7 +1249,9 @@ describe('MessagesService', () => {
   describe('attachments validation', () => {
     it('should throw BadRequestException when saveOnServer is true but attachments are disabled', async () => {
       // Mock attachments service to return disabled
-      jest.spyOn(attachmentsService, 'isAttachmentsEnabled').mockResolvedValue(false);
+      jest
+        .spyOn(attachmentsService, 'isAttachmentsEnabled')
+        .mockResolvedValue(false);
 
       const createMessageDto: CreateMessageDto = {
         bucketId: 'bucket-1',
@@ -1242,7 +1274,9 @@ describe('MessagesService', () => {
 
     it('should proceed normally when saveOnServer is true and attachments are enabled', async () => {
       // Mock attachments service to return enabled
-      jest.spyOn(attachmentsService, 'isAttachmentsEnabled').mockResolvedValue(true);
+      jest
+        .spyOn(attachmentsService, 'isAttachmentsEnabled')
+        .mockResolvedValue(true);
 
       const createMessageDto: CreateMessageDto = {
         bucketId: 'bucket-1',
@@ -1385,9 +1419,8 @@ describe('MessagesService', () => {
     let entityExecutionService: EntityExecutionService;
 
     beforeEach(() => {
-      userTemplatesService = module.get<UserTemplatesService>(
-        UserTemplatesService,
-      );
+      userTemplatesService =
+        module.get<UserTemplatesService>(UserTemplatesService);
       entityExecutionService = module.get<EntityExecutionService>(
         EntityExecutionService,
       );
@@ -1523,7 +1556,9 @@ describe('MessagesService', () => {
       expect(createMessageDto.subtitle).toBe(
         'User: John Doe (john@example.com)',
       );
-      expect(createMessageDto.body).toBe('Tags: urgent, important, notification');
+      expect(createMessageDto.body).toBe(
+        'Tags: urgent, important, notification',
+      );
     });
 
     it('should handle template with arrays and conditionals', async () => {
@@ -1541,11 +1576,7 @@ describe('MessagesService', () => {
 
       const templateData = {
         user: 'John Doe',
-        items: [
-          { name: 'Item 1' },
-          { name: 'Item 2' },
-          { name: 'Item 3' },
-        ],
+        items: [{ name: 'Item 1' }, { name: 'Item 2' }, { name: 'Item 3' }],
       };
 
       jest
@@ -1635,12 +1666,9 @@ describe('MessagesService', () => {
 
       jest.spyOn(entityExecutionService, 'create').mockResolvedValue({} as any);
 
-      await service.applyTemplate(
-        createMessageDto,
-        'user-1',
-        'title-only',
-        { title: 'Custom Title' },
-      );
+      await service.applyTemplate(createMessageDto, 'user-1', 'title-only', {
+        title: 'Custom Title',
+      });
 
       expect(createMessageDto.title).toBe('Title: Custom Title');
       expect(createMessageDto.subtitle).toBeUndefined();
@@ -1656,7 +1684,9 @@ describe('MessagesService', () => {
 
       await service.applyTemplate(createMessageDto, 'user-1', '');
 
-      expect(userTemplatesService.findByUserIdAndNameOrId).not.toHaveBeenCalled();
+      expect(
+        userTemplatesService.findByUserIdAndNameOrId,
+      ).not.toHaveBeenCalled();
       expect(createMessageDto.title).toBe('Original Title');
     });
 
@@ -1679,12 +1709,9 @@ describe('MessagesService', () => {
       jest.spyOn(entityExecutionService, 'create').mockResolvedValue({} as any);
 
       await expect(
-        service.applyTemplate(
-          createMessageDto,
-          'user-1',
-          'invalid-template',
-          { user: 'John' },
-        ),
+        service.applyTemplate(createMessageDto, 'user-1', 'invalid-template', {
+          user: 'John',
+        }),
       ).rejects.toThrow('Error compiling body template');
     });
 
@@ -1720,7 +1747,9 @@ describe('MessagesService', () => {
           entityName: 'Test Template',
           entityId: 'template-uuid-123',
           userId: 'user-1',
-          input: expect.stringMatching(/.*"template":"Test Template".*"titleTemplate":"Hello \{\{user\.name\}\}!".*"subtitleTemplate":"Status: \{\{status\}\}".*"bodyTemplate":"Items:\\n\{\{#each items\}\}\\n- \{\{name\}\}: \{\{price\}\}\\n\{\{\/each\}\}".*/s),
+          input: expect.stringMatching(
+            /.*"template":"Test Template".*"titleTemplate":"Hello \{\{user\.name\}\}!".*"subtitleTemplate":"Status: \{\{status\}\}".*"bodyTemplate":"Items:\\n\{\{#each items\}\}\\n- \{\{name\}\}: \{\{price\}\}\\n\{\{\/each\}\}".*/s,
+          ),
           output: expect.stringContaining('"title":"Hello John Doe!"'),
           errors: undefined,
           durationMs: expect.any(Number),
@@ -1747,12 +1776,9 @@ describe('MessagesService', () => {
       jest.spyOn(entityExecutionService, 'create').mockResolvedValue({} as any);
 
       await expect(
-        service.applyTemplate(
-          createMessageDto,
-          'user-1',
-          'invalid-template',
-          { user: 'John' },
-        ),
+        service.applyTemplate(createMessageDto, 'user-1', 'invalid-template', {
+          user: 'John',
+        }),
       ).rejects.toThrow('Error compiling body template');
 
       expect(entityExecutionService.create).toHaveBeenCalledWith(
@@ -1762,7 +1788,9 @@ describe('MessagesService', () => {
           entityName: 'invalid-template',
           entityId: undefined,
           userId: 'user-1',
-          input: expect.stringMatching(/.*"template":"invalid-template".*"bodyTemplate":"\{\{#invalid syntax\}\}".*/s),
+          input: expect.stringMatching(
+            /.*"template":"invalid-template".*"bodyTemplate":"\{\{#invalid syntax\}\}".*/s,
+          ),
           output: undefined,
           errors: expect.stringContaining('Error compiling body template'),
           durationMs: expect.any(Number),

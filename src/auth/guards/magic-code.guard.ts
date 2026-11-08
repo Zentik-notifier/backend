@@ -24,12 +24,14 @@ export class MagicCodeGuard implements CanActivate {
     private readonly accessTokenService: AccessTokenService,
   ) {
     // Create instance of JwtOrAccessTokenGuard
-    this.jwtOrAccessTokenGuard = new JwtOrAccessTokenGuard(this.accessTokenService);
+    this.jwtOrAccessTokenGuard = new JwtOrAccessTokenGuard(
+      this.accessTokenService,
+    );
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const bucketId = this.extractBucketId(context);
-    
+
     // Check if it's a magic code
     if (bucketId && isMagicCode(bucketId)) {
       try {
@@ -57,8 +59,13 @@ export class MagicCodeGuard implements CanActivate {
         if (error instanceof NotFoundException) {
           throw error;
         }
-        this.logger.error(`Failed to resolve magic code '${bucketId}':`, error.message);
-        throw new NotFoundException(`Failed to resolve magic code: ${error.message}`);
+        this.logger.error(
+          `Failed to resolve magic code '${bucketId}':`,
+          error.message,
+        );
+        throw new NotFoundException(
+          `Failed to resolve magic code: ${error.message}`,
+        );
       }
     }
 
@@ -71,20 +78,35 @@ export class MagicCodeGuard implements CanActivate {
     if (context.getType<any>() === 'graphql') {
       const ctx = GqlExecutionContext.create(context);
       const args = ctx.getArgs();
-      return args?.input?.magicCode || args?.input?.bucketId || args?.magicCode || args?.bucketId;
+      return (
+        args?.input?.magicCode ||
+        args?.input?.bucketId ||
+        args?.magicCode ||
+        args?.bucketId
+      );
     }
-    
+
     // For REST, try to get bucketId or magicCode from different sources
     const request = context.switchToHttp().getRequest();
     const body = request.body || {};
     const query = request.query || {};
     const params = request.params || {};
-    
+
     // Check common locations - prioritize magicCode
-    return body.magicCode || query.magicCode || params.magicCode || body.bucketId || query.bucketId || params.bucketId;
+    return (
+      body.magicCode ||
+      query.magicCode ||
+      params.magicCode ||
+      body.bucketId ||
+      query.bucketId ||
+      params.bucketId
+    );
   }
 
-  private replaceBucketIdInRequest(context: ExecutionContext, resolvedBucketId: string): void {
+  private replaceBucketIdInRequest(
+    context: ExecutionContext,
+    resolvedBucketId: string,
+  ): void {
     // For GraphQL, replace in args
     if (context.getType<any>() === 'graphql') {
       const ctx = GqlExecutionContext.create(context);
@@ -109,15 +131,26 @@ export class MagicCodeGuard implements CanActivate {
       } else if (request.body?.bucketId) {
         request.body.bucketId = resolvedBucketId;
       }
-      
-      // Also replace in query parameters
-      if (request.query?.magicCode) {
-        request.query.bucketId = resolvedBucketId;
-        delete request.query.magicCode;
-      } else if (request.query?.bucketId && isMagicCode(request.query.bucketId)) {
-        request.query.bucketId = resolvedBucketId;
+
+      // Also replace in query parameters. Under Express 5 `req.query` is a
+      // getter re-parsed on every access, so mutating it is lost: redefine it.
+      const query = request.query || {};
+      if (query.magicCode) {
+        const { magicCode: _removed, ...rest } = query;
+        this.setQuery(request, { ...rest, bucketId: resolvedBucketId });
+      } else if (query.bucketId && isMagicCode(query.bucketId)) {
+        this.setQuery(request, { ...query, bucketId: resolvedBucketId });
       }
     }
+  }
+
+  private setQuery(request: any, query: Record<string, unknown>): void {
+    Object.defineProperty(request, 'query', {
+      value: query,
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
   }
 
   private getRequest(context: ExecutionContext): any {
@@ -136,4 +169,3 @@ export class MagicCodeGuard implements CanActivate {
     return context.switchToHttp().getRequest();
   }
 }
-
