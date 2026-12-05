@@ -258,6 +258,11 @@ export class IOSPushService {
           delete optimized.destructive;
         }
 
+        // Optimization: omit authenticationRequired unless explicitly true
+        if (optimized.authenticationRequired !== true) {
+          delete optimized.authenticationRequired;
+        }
+
         // Optimization: remove value for known fixed-value actions
         if (
           action.type === NotificationActionType.DELETE ||
@@ -301,6 +306,11 @@ export class IOSPushService {
     // Optimization: remove explicit destructive=false
     if (optimizedTapAction.destructive === false) {
       delete optimizedTapAction.destructive;
+    }
+
+    // Optimization: omit authenticationRequired unless explicitly true
+    if (optimizedTapAction.authenticationRequired !== true) {
+      delete optimizedTapAction.authenticationRequired;
     }
 
     // Optimization: remove value for known fixed-value tap actions

@@ -81,6 +81,10 @@ export class NotificationAction {
 
   @Field({ nullable: true })
   @ApiProperty({ required: false })
+  authenticationRequired?: boolean;
+
+  @Field({ nullable: true })
+  @ApiProperty({ required: false })
   icon?: string;
 
   @Field({ nullable: true })

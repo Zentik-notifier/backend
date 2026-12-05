@@ -88,6 +88,16 @@ export class NotificationActionDto {
   destructive?: boolean;
 
   @Field({ nullable: true })
+  @ApiProperty({
+    required: false,
+    description:
+      'When true the OS asks for device unlock (Face ID / passcode) before running the action; the action stays background',
+  })
+  @IsOptional()
+  @IsBoolean()
+  authenticationRequired?: boolean;
+
+  @Field({ nullable: true })
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()

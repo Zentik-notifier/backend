@@ -684,5 +684,45 @@ describe('IOSPushService', () => {
       expect(Array.isArray(result.payload.a)).toBe(true);
       expect(result.payload.a.length).toBeGreaterThan(0);
     });
+
+    it('should carry authenticationRequired=true and omit it when false or absent', async () => {
+      const notification = {
+        ...mockNotification,
+        message: {
+          ...mockNotification.message,
+          actions: [
+            {
+              type: NotificationActionType.BACKGROUND_CALL,
+              value: 'POST https://example.com/a',
+              title: 'Locked',
+              authenticationRequired: true,
+            },
+            {
+              type: NotificationActionType.BACKGROUND_CALL,
+              value: 'POST https://example.com/b',
+              title: 'Off',
+              authenticationRequired: false,
+            },
+            {
+              type: NotificationActionType.BACKGROUND_CALL,
+              value: 'POST https://example.com/c',
+              title: 'Absent',
+            },
+          ],
+        },
+      };
+
+      const result = await service.buildAPNsPayload(
+        notification as any,
+        mockUserSettings,
+        { ...mockDevice, publicKey: undefined } as any,
+      );
+
+      const byTitle = (title: string) =>
+        result.payload.a.find((a: any) => a.title === title);
+      expect(byTitle('Locked').authenticationRequired).toBe(true);
+      expect(byTitle('Off')).not.toHaveProperty('authenticationRequired');
+      expect(byTitle('Absent')).not.toHaveProperty('authenticationRequired');
+    });
   });
 });
