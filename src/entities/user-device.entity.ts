@@ -41,6 +41,14 @@ export class UserDevice {
   @Column()
   userId: string;
 
+  @Field(() => String, {
+    nullable: true,
+    description: 'Client app identifier (APNs topic); null for the Zentik app',
+  })
+  @ApiProperty({ required: false, nullable: true })
+  @Column({ type: 'varchar', nullable: true })
+  appId?: string | null;
+
   @Field(() => String, { nullable: true })
   @ApiProperty({ required: false })
   @Column({ type: 'text', nullable: true })

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -18,6 +19,7 @@ import { UserSetting } from '../entities/user-setting.entity';
 import { UserSettingType } from '../entities/user-setting.types';
 import { AdminSubscription } from '../entities/admin-subscription.entity';
 import { EventType } from '../entities/event.entity';
+import { ServerSettingsService } from '../server-manager/server-settings.service';
 import {
   DevicePlatform,
   RegisterDeviceDto,
@@ -45,6 +47,7 @@ export class UsersService {
     @InjectRepository(AdminSubscription)
     private readonly adminSubscriptionRepository: Repository<AdminSubscription>,
     private readonly eventTrackingService: EventTrackingService,
+    private readonly serverSettingsService: ServerSettingsService,
   ) {}
 
   async findOne(userId: string): Promise<User> {
@@ -117,6 +120,17 @@ export class UsersService {
     const user = await this.usersRepository.findOne({ where: { id: userId } });
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    if (
+      registerDeviceDto.appId &&
+      !(await this.serverSettingsService.isAllowedPushAppId(
+        registerDeviceDto.appId,
+      ))
+    ) {
+      throw new BadRequestException(
+        `appId '${registerDeviceDto.appId}' is not allowed on this server`,
+      );
     }
 
     // Check if device already exists for this user

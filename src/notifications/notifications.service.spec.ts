@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -121,6 +122,7 @@ describe('NotificationsService', () => {
     getStringValue: jest.fn().mockResolvedValue('Local'),
     getBoolValue: jest.fn().mockResolvedValue(true),
     getNumberValue: jest.fn().mockResolvedValue(1000),
+    isAllowedPushAppId: jest.fn().mockResolvedValue(true),
   };
 
   const mockMessageReminderService = {
@@ -577,6 +579,62 @@ describe('NotificationsService', () => {
   });
 
   describe('sendPrebuilt', () => {
+    describe('variant topic allow-list', () => {
+      const iosBody = (payload: any): ExternalNotifyRequestDto => ({
+        platform: ExternalPlatform.IOS,
+        payload,
+        deviceData: { token: 'tok' },
+      });
+
+      beforeEach(() => {
+        mockIOSPushService.sendPrebuilt.mockReset();
+        mockIOSPushService.sendPrebuilt.mockResolvedValue({
+          success: true,
+          results: [],
+        } as any);
+        mockServerSettingsService.isAllowedPushAppId.mockReset();
+        mockServerSettingsService.isAllowedPushAppId.mockImplementation(
+          async (id: string) => id === 'com.ok.app',
+        );
+      });
+
+      afterEach(() => {
+        mockServerSettingsService.isAllowedPushAppId.mockReset();
+        mockServerSettingsService.isAllowedPushAppId.mockResolvedValue(true);
+      });
+
+      it('rejects a legacy single-variant payload with a foreign topic', async () => {
+        await expect(
+          service.sendPrebuilt(
+            iosBody({ payload: { aps: {} }, topic: 'com.evil.app' }),
+          ),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockIOSPushService.sendPrebuilt).not.toHaveBeenCalled();
+      });
+
+      it('rejects when any multi-variant topic is foreign', async () => {
+        await expect(
+          service.sendPrebuilt(
+            iosBody({
+              encrypted: { payload: {}, topic: 'com.ok.app' },
+              unencrypted: { payload: {}, topic: 'com.evil.app' },
+            }),
+          ),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('accepts allowed topics and payloads without topic', async () => {
+        await expect(
+          service.sendPrebuilt(
+            iosBody({ encrypted: { payload: {}, topic: 'com.ok.app' } }),
+          ),
+        ).resolves.toMatchObject({ success: true });
+        await expect(
+          service.sendPrebuilt(iosBody({ payload: { aps: {} } })),
+        ).resolves.toMatchObject({ success: true });
+      });
+    });
+
     it('should send iOS prebuilt notification successfully', async () => {
       const iosPayload: ExternalNotifyRequestDto = {
         platform: ExternalPlatform.IOS,

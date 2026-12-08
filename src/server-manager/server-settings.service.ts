@@ -191,6 +191,12 @@ export class ServerSettingsService {
         type: 'string',
       },
       {
+        configType: ServerSettingType.PushAllowedAppIds,
+        envKey: 'PUSH_ALLOWED_APP_IDS',
+        type: 'string',
+        defaultValue: 'app.dominevo.viewer,app.dominevo.viewer.dev',
+      },
+      {
         configType: ServerSettingType.ApnProduction,
         envKey: 'APN_PRODUCTION',
         type: 'boolean',
@@ -741,5 +747,26 @@ export class ServerSettingsService {
   ): Promise<number | null> {
     const setting = await this.getSettingByType(configType);
     return setting?.valueNumber ?? defaultValue ?? null;
+  }
+
+  /**
+   * Client app identifiers (APNs topics) allowed besides the server's own
+   * ApnBundleId. Stored as a comma or whitespace separated list.
+   */
+  async getPushAllowedAppIds(): Promise<string[]> {
+    const raw = await this.getStringValue(ServerSettingType.PushAllowedAppIds);
+    return (raw ?? '')
+      .split(/[\s,]+/)
+      .map((id) => id.trim())
+      .filter((id) => id.length > 0);
+  }
+
+  async isAllowedPushAppId(appId: string): Promise<boolean> {
+    const allowed = await this.getPushAllowedAppIds();
+    if (allowed.includes(appId)) {
+      return true;
+    }
+    const bundleId = await this.getStringValue(ServerSettingType.ApnBundleId);
+    return !!bundleId && bundleId === appId;
   }
 }

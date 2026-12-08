@@ -8,6 +8,7 @@ import { UserDevice } from '../entities/user-device.entity';
 import { UserSetting } from '../entities/user-setting.entity';
 import { User } from '../entities/user.entity';
 import { EventsModule } from '../events/events.module';
+import { ServerManagerModule } from '../server-manager/server-manager.module';
 import { SystemAccessToken } from '../system-access-token/system-access-token.entity';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -25,6 +26,7 @@ import { UsersService } from './users.service';
     ]),
     AuthModule,
     EventsModule,
+    ServerManagerModule,
   ],
   providers: [UsersService],
   controllers: [UsersController],

@@ -1,6 +1,6 @@
 import { Field, InputType, registerEnumType } from '@nestjs/graphql';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export enum DevicePlatform {
   IOS = 'IOS',
@@ -39,6 +39,18 @@ export class RegisterDeviceDto {
   @IsOptional()
   @IsString()
   deviceId?: string;
+
+  @Field({ nullable: true })
+  @ApiProperty({
+    description:
+      'Client app identifier (APNs topic). Must be in the PushAllowedAppIds setting; omit for the Zentik app',
+    example: 'com.example.viewer',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  appId?: string;
 
   @Field({ nullable: true })
   @ApiProperty({

@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -16,6 +16,7 @@ import {
   UpdateDeviceTokenDto,
   UpdateUserDeviceDto,
 } from './dto';
+import { ServerSettingsService } from '../server-manager/server-settings.service';
 import { UsersService } from './users.service';
 import { UserRole } from './users.types';
 
@@ -63,6 +64,10 @@ describe('UsersService', () => {
     osVersion: '15.0',
     lastUsed: new Date(),
     createdAt: new Date(),
+  };
+
+  const mockServerSettingsService = {
+    isAllowedPushAppId: jest.fn(),
   };
 
   const mockUsersRepository = {
@@ -173,6 +178,10 @@ describe('UsersService', () => {
         {
           provide: EventTrackingService,
           useValue: mockEventTrackingService,
+        },
+        {
+          provide: ServerSettingsService,
+          useValue: mockServerSettingsService,
         },
       ],
     }).compile();
@@ -393,6 +402,53 @@ describe('UsersService', () => {
       await expect(
         service.registerDevice('nonexistent', registerDeviceDto),
       ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('registerDevice appId', () => {
+    const dto: RegisterDeviceDto = {
+      deviceToken: 'tok',
+      platform: DevicePlatform.IOS,
+      appId: 'com.example.viewer',
+    };
+
+    beforeEach(() => {
+      jest
+        .spyOn(usersRepository, 'findOne')
+        .mockResolvedValue(mockUser as User);
+      jest.spyOn(userDevicesRepository, 'findOne').mockResolvedValue(null);
+      jest
+        .spyOn(userDevicesRepository, 'create')
+        .mockImplementation((d: any) => d);
+      jest
+        .spyOn(userDevicesRepository, 'save')
+        .mockImplementation(async (d: any) => ({ id: 'd1', ...d }));
+    });
+
+    it('stores an appId present in the allow-list', async () => {
+      mockServerSettingsService.isAllowedPushAppId.mockResolvedValue(true);
+      await service.registerDevice('user-1', dto);
+      expect(mockServerSettingsService.isAllowedPushAppId).toHaveBeenCalledWith(
+        'com.example.viewer',
+      );
+      expect(userDevicesRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ appId: 'com.example.viewer' }),
+      );
+    });
+
+    it('refuses an appId outside the allow-list', async () => {
+      mockServerSettingsService.isAllowedPushAppId.mockResolvedValue(false);
+      await expect(
+        service.registerDevice('user-1', dto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(userDevicesRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('does not consult the allow-list when no appId is given', async () => {
+      await service.registerDevice('user-1', { ...dto, appId: undefined });
+      expect(
+        mockServerSettingsService.isAllowedPushAppId,
+      ).not.toHaveBeenCalled();
     });
   });
 

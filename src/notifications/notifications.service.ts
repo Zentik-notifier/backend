@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -18,6 +19,8 @@ import { EventsService } from '../events/events.service';
 import { Event, EventType } from '../entities/event.entity';
 import { NotificationServiceInfo } from './dto';
 import {
+  ExternalApnsPrebuiltMultiPayloadDto,
+  ExternalApnsPrebuiltVariantDto,
   ExternalDeviceDataFcmDto,
   ExternalDeviceDataIosDto,
   ExternalDeviceDataWebDto,
@@ -976,6 +979,32 @@ export class NotificationsService implements OnModuleInit {
   /**
    * Send prebuilt payloads (as-is) from passthrough entrypoint.
    */
+  private async assertAllowedApnsTopics(
+    body: ExternalNotifyRequestIosDto,
+  ): Promise<void> {
+    const payload = (body.payload || {}) as
+      | ExternalApnsPrebuiltVariantDto
+      | ExternalApnsPrebuiltMultiPayloadDto;
+    const multi = payload as ExternalApnsPrebuiltMultiPayloadDto;
+    const variants: ExternalApnsPrebuiltVariantDto[] =
+      multi.encrypted || multi.unencrypted || multi.selfDownload
+        ? [multi.encrypted, multi.unencrypted, multi.selfDownload].filter(
+            (v): v is ExternalApnsPrebuiltVariantDto => !!v,
+          )
+        : [payload as ExternalApnsPrebuiltVariantDto];
+
+    for (const variant of variants) {
+      if (
+        variant.topic &&
+        !(await this.serverSettingsService.isAllowedPushAppId(variant.topic))
+      ) {
+        throw new BadRequestException(
+          `topic '${variant.topic}' is not allowed on this server`,
+        );
+      }
+    }
+  }
+
   async sendPrebuilt(
     body: ExternalNotifyRequestDto,
   ): Promise<ExternalNotifyResponseDto> {
@@ -986,6 +1015,7 @@ export class NotificationsService implements OnModuleInit {
     const sentAt = new Date().toISOString();
 
     if (body.platform === ExternalPlatform.IOS) {
+      await this.assertAllowedApnsTopics(body as ExternalNotifyRequestIosDto);
       try {
         const iosBody = body as ExternalNotifyRequestIosDto;
         const res = await this.iosPushService.sendPrebuilt(iosBody);

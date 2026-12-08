@@ -22,6 +22,7 @@ export enum ServerSettingType {
   ApnPrivateKeyPath = 'ApnPrivateKeyPath',
   ApnBundleId = 'ApnBundleId',
   ApnProduction = 'ApnProduction',
+  PushAllowedAppIds = 'PushAllowedAppIds',
 
   // Firebase Push
   FirebasePush = 'FirebasePush',

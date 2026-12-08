@@ -61,6 +61,7 @@ import { AddExternalNotifySystemsEnabledSetting1769900000000 } from './database/
 import { AddFileMediaTypeAndMimeToAttachments1770000000000 } from './database/migrations/1770000000000-AddFileMediaTypeAndMimeToAttachments';
 import { ExtendDeviceTokenLength1770100000000 } from './database/migrations/1770100000000-ExtendDeviceTokenLength';
 import { AddTagsToMessages1770200000000 } from './database/migrations/1770200000000-AddTagsToMessages';
+import { AddPushAllowedAppIdsAndDeviceAppId1770300000000 } from './database/migrations/1770300000000-AddPushAllowedAppIdsAndDeviceAppId';
 
 config({ path: '.env' });
 
@@ -143,6 +144,7 @@ const dataSource = new DataSource({
     AddFileMediaTypeAndMimeToAttachments1770000000000,
     ExtendDeviceTokenLength1770100000000,
     AddTagsToMessages1770200000000,
+    AddPushAllowedAppIdsAndDeviceAppId1770300000000,
   ],
   migrationsTableName: 'migrations',
 });

@@ -515,6 +515,28 @@ describe('IOSPushService', () => {
       expect(result.payload.attachmentData).toBeUndefined();
     });
 
+    it('uses the viewer topic for a device with appId app.dominevo.viewer', async () => {
+      const result = await service.buildAPNsPayload(
+        mockNotification as any,
+        mockUserSettings,
+        {
+          ...mockDevice,
+          publicKey: undefined,
+          appId: 'app.dominevo.viewer',
+        } as any,
+      );
+      expect(result.notification_apn.topic).toBe('app.dominevo.viewer');
+    });
+
+    it('keeps the ApnBundleId topic for existing devices without appId', async () => {
+      const result = await service.buildAPNsPayload(
+        mockNotification as any,
+        mockUserSettings,
+        { ...mockDevice, publicKey: undefined, appId: null } as any,
+      );
+      expect(result.notification_apn.topic).toBe('com.test.app');
+    });
+
     it('should handle missing bucket gracefully', async () => {
       const notificationWithoutBucket = {
         ...mockNotification,
