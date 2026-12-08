@@ -1,0 +1,40 @@
+/** Credential prefix: every send credential looks like `rdc_<base64url>`. */
+export const RELAY_CREDENTIAL_PREFIX = 'rdc_';
+/** Characters of the credential kept in clear for the admin view and events. */
+export const RELAY_CREDENTIAL_DISPLAY_LENGTH = 10;
+
+export const RELAY_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+export const RELAY_CHALLENGE_BYTES = 32;
+
+/** Only the production APNs/App Attest environment is accepted (no dev exemption). */
+export const RELAY_ENVIRONMENT = 'production';
+export const RELAY_PLATFORM_IOS = 'ios';
+
+export const RELAY_MAX_PAYLOAD_BYTES = 4096;
+export const RELAY_MAX_ALERT_TITLE_LENGTH = 64;
+export const RELAY_ALLOWED_ROOT_KEYS = ['aps', 'e', 'a', 'n'] as const;
+export const RELAY_ALLOWED_APS_KEYS = [
+  'alert',
+  'sound',
+  'thread-id',
+  'interruption-level',
+  'badge',
+  'mutable-content',
+] as const;
+
+/** Per-IP throttles (requests per window) on the anonymous entry points. */
+export const RELAY_CHALLENGE_THROTTLE = { limit: 60, ttl: 60_000 };
+export const RELAY_REGISTER_THROTTLE = { limit: 10, ttl: 60_000 };
+
+export const RELAY_BURST_WINDOW_MS = 60_000;
+export const RELAY_HUB_ID_PATTERN = /^[A-Za-z0-9_-]{8,128}$/;
+
+export type RelayDeviceStatus = 'active' | 'revoked' | 'gone';
+
+/** Who ended a relay device; goes on the event and in `revokedReason`. */
+export type RelayRevokeSource =
+  | 'hub'
+  | 'app'
+  | 'admin'
+  | 'admin-hub-block'
+  | 'apns-gone';

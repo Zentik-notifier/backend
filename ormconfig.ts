@@ -27,6 +27,9 @@ import {
 } from './src/entities';
 import { Changelog } from './src/entities/changelog.entity';
 import { ServerSetting } from './src/entities/server-setting.entity';
+import { RelayDevice } from './src/relay-devices/relay-device.entity';
+import { RelayChallenge } from './src/relay-devices/relay-challenge.entity';
+import { RelayHub } from './src/relay-devices/relay-hub.entity';
 import { SystemAccessToken } from './src/system-access-token/system-access-token.entity';
 import { AdminSubscription } from './src/entities/admin-subscription.entity';
 import { InitialSchema1762016264000 } from './database/migrations/1762016264000-InitialSchema';
@@ -62,6 +65,7 @@ import { AddFileMediaTypeAndMimeToAttachments1770000000000 } from './database/mi
 import { ExtendDeviceTokenLength1770100000000 } from './database/migrations/1770100000000-ExtendDeviceTokenLength';
 import { AddTagsToMessages1770200000000 } from './database/migrations/1770200000000-AddTagsToMessages';
 import { AddPushAllowedAppIdsAndDeviceAppId1770300000000 } from './database/migrations/1770300000000-AddPushAllowedAppIdsAndDeviceAppId';
+import { AddRelayDevices1770400000000 } from './database/migrations/1770400000000-AddRelayDevices';
 
 config({ path: '.env' });
 
@@ -100,6 +104,9 @@ const dataSource = new DataSource({
     Bucket,
     EntityPermission,
     ExternalNotifySystem,
+    RelayDevice,
+    RelayChallenge,
+    RelayHub,
     Notification,
     NotificationPostpone,
     OAuthProvider,
@@ -145,6 +152,7 @@ const dataSource = new DataSource({
     ExtendDeviceTokenLength1770100000000,
     AddTagsToMessages1770200000000,
     AddPushAllowedAppIdsAndDeviceAppId1770300000000,
+    AddRelayDevices1770400000000,
   ],
   migrationsTableName: 'migrations',
 });

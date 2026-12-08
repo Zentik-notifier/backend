@@ -458,6 +458,30 @@ export class ServerSettingsService {
         type: 'number',
         defaultValue: 1000,
       },
+      {
+        configType: ServerSettingType.RateLimitRelayBurst,
+        envKey: 'RATE_LIMIT_RELAY_BURST',
+        type: 'number',
+        defaultValue: 30,
+      },
+      {
+        configType: ServerSettingType.RateLimitRelayDaily,
+        envKey: 'RATE_LIMIT_RELAY_DAILY',
+        type: 'number',
+        defaultValue: 1000,
+      },
+      {
+        configType: ServerSettingType.RateLimitRelayMonthly,
+        envKey: 'RATE_LIMIT_RELAY_MONTHLY',
+        type: 'number',
+        defaultValue: 20000,
+      },
+      {
+        configType: ServerSettingType.RelayDevicesEnabled,
+        envKey: 'RELAY_DEVICES_ENABLED',
+        type: 'boolean',
+        defaultValue: false,
+      },
 
       // CORS
       {

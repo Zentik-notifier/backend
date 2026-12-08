@@ -230,6 +230,10 @@ export class AdminNotificationsService implements OnModuleInit {
       [EventType.USER_FEEDBACK]: '💬 User Feedback',
       [EventType.EMAIL_SENT]: '📧 Email Sent',
       [EventType.EMAIL_FAILED]: '📧 Email Failed',
+      [EventType.RELAY_DEVICE_REGISTERED]: '📡 Relay Device Registered',
+      [EventType.RELAY_DEVICE_UPDATED]: '📡 Relay Device Updated',
+      [EventType.RELAY_DEVICE_REVOKED]: '📡 Relay Device Revoked',
+      [EventType.RELAY_DEVICE_GONE]: '📡 Relay Device Dropped By APNs',
     };
 
     return titles[eventType] || `Event: ${eventType}`;

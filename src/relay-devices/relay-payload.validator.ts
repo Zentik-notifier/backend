@@ -1,0 +1,114 @@
+import {
+  RELAY_ALLOWED_APS_KEYS,
+  RELAY_ALLOWED_ROOT_KEYS,
+  RELAY_MAX_ALERT_TITLE_LENGTH,
+  RELAY_MAX_PAYLOAD_BYTES,
+} from './relay-devices.constants';
+
+const INTERRUPTION_LEVELS = ['passive', 'active', 'time-sensitive'];
+const MAX_THREAD_ID_LENGTH = 128;
+const MAX_BADGE = 99999;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function validateAlert(alert: unknown, errors: string[]): void {
+  if (!isPlainObject(alert)) {
+    errors.push('aps.alert must be an object with a title only');
+    return;
+  }
+  for (const key of Object.keys(alert)) {
+    if (key !== 'title') {
+      errors.push(`aps.alert.${key} is not allowed (neutral title only)`);
+    }
+  }
+  const title = alert.title;
+  if (
+    typeof title !== 'string' ||
+    title.length === 0 ||
+    title.length > RELAY_MAX_ALERT_TITLE_LENGTH
+  ) {
+    errors.push(
+      `aps.alert.title must be a string of 1-${RELAY_MAX_ALERT_TITLE_LENGTH} chars`,
+    );
+  }
+}
+
+function validateAps(aps: unknown, errors: string[]): void {
+  if (!isPlainObject(aps)) {
+    errors.push('aps must be an object');
+    return;
+  }
+  const allowed: readonly string[] = RELAY_ALLOWED_APS_KEYS;
+  for (const key of Object.keys(aps)) {
+    if (!allowed.includes(key)) {
+      errors.push(`aps.${key} is not allowed`);
+    }
+  }
+  if (aps['mutable-content'] !== 1) {
+    errors.push('aps.mutable-content must be 1');
+  }
+  if ('alert' in aps) {
+    validateAlert(aps.alert, errors);
+  }
+  if ('sound' in aps && typeof aps.sound !== 'string') {
+    errors.push('aps.sound must be a string');
+  }
+  if (
+    'thread-id' in aps &&
+    (typeof aps['thread-id'] !== 'string' ||
+      aps['thread-id'].length > MAX_THREAD_ID_LENGTH)
+  ) {
+    errors.push('aps.thread-id must be a short string');
+  }
+  if (
+    'interruption-level' in aps &&
+    !INTERRUPTION_LEVELS.includes(aps['interruption-level'] as string)
+  ) {
+    errors.push('aps.interruption-level is not allowed');
+  }
+  if (
+    'badge' in aps &&
+    !(
+      Number.isInteger(aps.badge) &&
+      (aps.badge as number) >= 0 &&
+      (aps.badge as number) <= MAX_BADGE
+    )
+  ) {
+    errors.push('aps.badge must be a small non-negative integer');
+  }
+}
+
+/**
+ * Shape check of a relayed payload: an opaque envelope (`e`) with a neutral
+ * alert, so a leaked credential cannot be used to send readable spam.
+ * Returns the list of problems; empty means accepted.
+ */
+export function validateRelayPayload(payload: unknown): string[] {
+  const errors: string[] = [];
+  if (!isPlainObject(payload)) {
+    return ['payload must be an object'];
+  }
+  if (
+    Buffer.byteLength(JSON.stringify(payload), 'utf8') > RELAY_MAX_PAYLOAD_BYTES
+  ) {
+    errors.push(`payload exceeds ${RELAY_MAX_PAYLOAD_BYTES} bytes`);
+  }
+  const allowedRoot: readonly string[] = RELAY_ALLOWED_ROOT_KEYS;
+  for (const key of Object.keys(payload)) {
+    if (!allowedRoot.includes(key)) {
+      errors.push(`${key} is not allowed at the payload root`);
+    }
+  }
+  if (typeof payload.e !== 'string' || payload.e.length === 0) {
+    errors.push('e must be a non-empty string');
+  }
+  for (const key of ['a', 'n'] as const) {
+    if (key in payload && typeof payload[key] !== 'string') {
+      errors.push(`${key} must be a string`);
+    }
+  }
+  validateAps(payload.aps, errors);
+  return errors;
+}

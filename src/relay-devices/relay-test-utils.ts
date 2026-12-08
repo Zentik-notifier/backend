@@ -1,0 +1,95 @@
+import { RelayChallenge } from './relay-challenge.entity';
+import { RelayDevice } from './relay-device.entity';
+import { RelayHub } from './relay-hub.entity';
+
+type Row = Record<string, any>;
+
+/** Minimal in-memory stand-in for a TypeORM repository (specs only). */
+export class FakeRepo<T extends Row> {
+  rows: T[] = [];
+  private seq = 0;
+
+  constructor(private readonly keys: string[] = ['id']) {}
+
+  create(data: Partial<T>): T {
+    return { ...data } as T;
+  }
+
+  async save(entity: T): Promise<T> {
+    const key = this.keys[0];
+    if (!entity[key]) {
+      (entity as Row)[key] =
+        `00000000-0000-4000-8000-${String(++this.seq).padStart(12, '0')}`;
+    }
+    const at = this.rows.findIndex((r) => r[key] === entity[key]);
+    if (at >= 0) this.rows[at] = entity;
+    else this.rows.push(entity);
+    return entity;
+  }
+
+  private matches(row: T, where: Row): boolean {
+    return Object.entries(where).every(([k, v]) => row[k] === v);
+  }
+
+  async findOne(opts: { where: Row }): Promise<T | null> {
+    return this.rows.find((r) => this.matches(r, opts.where)) ?? null;
+  }
+
+  async update(
+    criteria: string | Row,
+    patch: Row,
+  ): Promise<{ affected: number }> {
+    const where =
+      typeof criteria === 'string' ? { [this.keys[0]]: criteria } : criteria;
+    let affected = 0;
+    for (const row of this.rows) {
+      if (this.matches(row, where)) {
+        Object.assign(row, patch);
+        affected++;
+      }
+    }
+    return { affected };
+  }
+
+  async count(opts: { where: Row }): Promise<number> {
+    return this.rows.filter((r) => this.matches(r, opts.where)).length;
+  }
+}
+
+export function makeDevice(over: Partial<RelayDevice> = {}): RelayDevice {
+  return {
+    id: '11111111-1111-4111-8111-111111111111',
+    platform: 'ios',
+    appId: 'app.dominevo.viewer',
+    environment: 'production',
+    apnsToken: 'aa'.repeat(32),
+    attestKeyId: 'key-1',
+    attestPublicKey: 'PEM',
+    attestCounter: 0,
+    attestReceipt: null,
+    credentialHash: 'hash',
+    credentialPrefix: 'rdc_abcdef',
+    hubId: 'hub-0000001',
+    status: 'active',
+    createdAt: new Date('2026-12-01T00:00:00Z'),
+    lastSeenAt: new Date('2026-12-01T00:00:00Z'),
+    lastPushAt: null,
+    pushCount: 0,
+    pushCountDay: 0,
+    pushDayStart: null,
+    pushCountMonth: 0,
+    pushMonthStart: null,
+    failedCount: 0,
+    limitBurst: null,
+    limitDaily: null,
+    limitMonthly: null,
+    revokedAt: null,
+    revokedReason: null,
+    createdIpHash: null,
+    ...over,
+  };
+}
+
+export type DeviceRepo = FakeRepo<RelayDevice>;
+export type HubRepo = FakeRepo<RelayHub>;
+export type ChallengeRepo = FakeRepo<RelayChallenge>;

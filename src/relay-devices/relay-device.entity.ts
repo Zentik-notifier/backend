@@ -1,0 +1,106 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+import { RelayDeviceStatus } from './relay-devices.constants';
+
+/**
+ * A phone registered at the relay through App Attest. The send credential is
+ * stored only as a SHA-256 hash; the APNs token and topic are fixed here, so a
+ * leaked credential reaches exactly this one phone.
+ */
+@Entity('relay_devices')
+export class RelayDevice {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ type: 'varchar', length: 16 })
+  platform: string;
+
+  @Column({ type: 'varchar', length: 255 })
+  appId: string;
+
+  @Column({ type: 'varchar', length: 16, default: 'production' })
+  environment: string;
+
+  @Column({ type: 'text' })
+  apnsToken: string;
+
+  @Index('UQ_relay_devices_attestKeyId', { unique: true })
+  @Column({ type: 'varchar', length: 128 })
+  attestKeyId: string;
+
+  @Column({ type: 'text' })
+  attestPublicKey: string;
+
+  @Column({ type: 'integer', default: 0 })
+  attestCounter: number;
+
+  @Column({ type: 'bytea', nullable: true })
+  attestReceipt: Buffer | null;
+
+  @Index('UQ_relay_devices_credentialHash', { unique: true })
+  @Column({ type: 'varchar', length: 64 })
+  credentialHash: string;
+
+  @Column({ type: 'varchar', length: 16 })
+  credentialPrefix: string;
+
+  /** Opaque id chosen by the hub; groups the devices of one hub. */
+  @Index('IDX_relay_devices_hubId')
+  @Column({ type: 'varchar', length: 128, nullable: true })
+  hubId: string | null;
+
+  @Index('IDX_relay_devices_status')
+  @Column({ type: 'varchar', length: 16, default: 'active' })
+  status: RelayDeviceStatus;
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  lastSeenAt: Date;
+
+  @Column({ type: 'timestamp', nullable: true })
+  lastPushAt: Date | null;
+
+  @Column({ type: 'integer', default: 0 })
+  pushCount: number;
+
+  @Column({ type: 'integer', default: 0 })
+  pushCountDay: number;
+
+  @Column({ type: 'timestamp', nullable: true })
+  pushDayStart: Date | null;
+
+  @Column({ type: 'integer', default: 0 })
+  pushCountMonth: number;
+
+  @Column({ type: 'timestamp', nullable: true })
+  pushMonthStart: Date | null;
+
+  @Column({ type: 'integer', default: 0 })
+  failedCount: number;
+
+  /** Per-device overrides of the RateLimitRelay* settings; null = inherit. */
+  @Column({ type: 'integer', nullable: true })
+  limitBurst: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  limitDaily: number | null;
+
+  @Column({ type: 'integer', nullable: true })
+  limitMonthly: number | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  revokedAt: Date | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  revokedReason: string | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  createdIpHash: string | null;
+}

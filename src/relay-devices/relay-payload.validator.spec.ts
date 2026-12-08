@@ -1,0 +1,52 @@
+import { validateRelayPayload } from './relay-payload.validator';
+
+const good = () => ({
+  aps: {
+    alert: { title: 'New activity' },
+    'mutable-content': 1,
+    sound: 'default',
+    'thread-id': 'cam-1',
+    'interruption-level': 'active',
+    badge: 2,
+  },
+  e: 'opaque-envelope',
+  a: 'x',
+  n: 'y',
+});
+
+describe('validateRelayPayload', () => {
+  it('accepts the neutral envelope', () => {
+    expect(validateRelayPayload(good())).toEqual([]);
+  });
+
+  it.each([
+    ['no envelope', (p: any) => delete p.e],
+    ['empty envelope', (p: any) => (p.e = '')],
+    ['no mutable-content', (p: any) => delete p.aps['mutable-content']],
+    ['mutable-content 0', (p: any) => (p.aps['mutable-content'] = 0)],
+    ['alert body', (p: any) => (p.aps.alert.body = 'readable spam')],
+    ['alert as plain string', (p: any) => (p.aps.alert = 'spam')],
+    ['long title', (p: any) => (p.aps.alert.title = 'x'.repeat(65))],
+    ['unknown aps key', (p: any) => (p.aps['content-available'] = 1)],
+    ['critical level', (p: any) => (p.aps['interruption-level'] = 'critical')],
+    ['unknown root key', (p: any) => (p.tit = 'Hello')],
+    ['negative badge', (p: any) => (p.aps.badge = -1)],
+    ['non-string a', (p: any) => (p.a = { x: 1 })],
+  ])('refuses %s', (_name, mutate) => {
+    const p = good();
+    mutate(p);
+    expect(validateRelayPayload(p).length).toBeGreaterThan(0);
+  });
+
+  it('refuses a payload over 4096 bytes', () => {
+    const p = good();
+    p.e = 'x'.repeat(5000);
+    expect(validateRelayPayload(p)).toContain('payload exceeds 4096 bytes');
+  });
+
+  it('refuses non-objects', () => {
+    expect(validateRelayPayload('x')).toHaveLength(1);
+    expect(validateRelayPayload(null)).toHaveLength(1);
+    expect(validateRelayPayload([])).toHaveLength(1);
+  });
+});

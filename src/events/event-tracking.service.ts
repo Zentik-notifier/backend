@@ -2,6 +2,41 @@ import { Injectable } from '@nestjs/common';
 import { EventType } from '../entities';
 import { EventsService } from './events.service';
 
+/**
+ * What a relay device event may carry. Only these keys are ever stored: no
+ * APNs token, no credential (just its short clear prefix), no key material.
+ */
+export interface RelayDeviceEventInfo {
+  appId: string;
+  platform: string;
+  environment: string;
+  hubId?: string | null;
+  credentialPrefix: string;
+  /** `token`, `credential`: what an update changed. */
+  changed?: string[];
+  /** Who ended the device: `hub`, `app`, `admin`, `apns-gone`. */
+  by?: string;
+}
+
+function sanitizeRelayEventInfo(
+  info: RelayDeviceEventInfo,
+): Record<string, unknown> {
+  const clean: Record<string, unknown> = {
+    appId: info.appId,
+    platform: info.platform,
+    environment: info.environment,
+    hubId: info.hubId ?? null,
+    credentialPrefix: info.credentialPrefix,
+  };
+  if (info.changed) {
+    clean.changed = [...info.changed];
+  }
+  if (info.by) {
+    clean.by = info.by;
+  }
+  return clean;
+}
+
 @Injectable()
 export class EventTrackingService {
   constructor(private readonly eventsService: EventsService) {}
@@ -222,5 +257,61 @@ export class EventTrackingService {
       type: EventType.EMAIL_FAILED,
       additionalInfo,
     });
+  }
+
+  private async trackRelayDevice(
+    type: EventType,
+    relayDeviceId: string,
+    info: RelayDeviceEventInfo,
+  ): Promise<void> {
+    await this.eventsService.createEvent({
+      type,
+      objectId: relayDeviceId,
+      additionalInfo: sanitizeRelayEventInfo(info),
+    });
+  }
+
+  async trackRelayDeviceRegistered(
+    relayDeviceId: string,
+    info: RelayDeviceEventInfo,
+  ): Promise<void> {
+    await this.trackRelayDevice(
+      EventType.RELAY_DEVICE_REGISTERED,
+      relayDeviceId,
+      info,
+    );
+  }
+
+  async trackRelayDeviceUpdated(
+    relayDeviceId: string,
+    info: RelayDeviceEventInfo,
+  ): Promise<void> {
+    await this.trackRelayDevice(
+      EventType.RELAY_DEVICE_UPDATED,
+      relayDeviceId,
+      info,
+    );
+  }
+
+  async trackRelayDeviceRevoked(
+    relayDeviceId: string,
+    info: RelayDeviceEventInfo,
+  ): Promise<void> {
+    await this.trackRelayDevice(
+      EventType.RELAY_DEVICE_REVOKED,
+      relayDeviceId,
+      info,
+    );
+  }
+
+  async trackRelayDeviceGone(
+    relayDeviceId: string,
+    info: RelayDeviceEventInfo,
+  ): Promise<void> {
+    await this.trackRelayDevice(
+      EventType.RELAY_DEVICE_GONE,
+      relayDeviceId,
+      info,
+    );
   }
 }

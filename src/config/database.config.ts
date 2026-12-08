@@ -27,6 +27,9 @@ import {
   Changelog,
 } from '../entities';
 import { ServerSetting } from '../entities/server-setting.entity';
+import { RelayDevice } from '../relay-devices/relay-device.entity';
+import { RelayChallenge } from '../relay-devices/relay-challenge.entity';
+import { RelayHub } from '../relay-devices/relay-hub.entity';
 import { SystemAccessToken } from '../system-access-token/system-access-token.entity';
 import { SystemAccessTokenRequest } from '../system-access-token/system-access-token-request.entity';
 import { AdminSubscription } from '../entities/admin-subscription.entity';
@@ -75,6 +78,9 @@ export const databaseConfig: TypeOrmModuleOptions = {
     Bucket,
     EntityPermission,
     ExternalNotifySystem,
+    RelayDevice,
+    RelayChallenge,
+    RelayHub,
     Notification,
     NotificationPostpone,
     OAuthProvider,

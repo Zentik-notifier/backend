@@ -373,6 +373,10 @@ enum EventType {
   PUSH_PASSTHROUGH
   PUSH_PASSTHROUGH_FAILED
   REGISTER
+  RELAY_DEVICE_GONE
+  RELAY_DEVICE_REGISTERED
+  RELAY_DEVICE_REVOKED
+  RELAY_DEVICE_UPDATED
   SYSTEM_TOKEN_REQUEST_APPROVED
   SYSTEM_TOKEN_REQUEST_CREATED
   SYSTEM_TOKEN_REQUEST_DECLINED
@@ -1323,8 +1327,12 @@ enum ServerSettingType {
   RateLimitLimit
   RateLimitMessagesRps
   RateLimitMessagesTtlMs
+  RateLimitRelayBurst
+  RateLimitRelayDaily
+  RateLimitRelayMonthly
   RateLimitTrustProxyEnabled
   RateLimitTtlMs
+  RelayDevicesEnabled
   ResendApiKey
   ServerFilesDirectory
   ServerStableIdentifier

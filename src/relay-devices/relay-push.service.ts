@@ -1,0 +1,142 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ExternalPlatform } from '../notifications/dto/external-notify.dto';
+import type { ExternalNotifyRequestIosDto } from '../notifications/dto/external-notify.dto';
+import { IOSPushService, SendResult } from '../notifications/ios-push.service';
+import { ServerSettingsService } from '../server-manager/server-settings.service';
+import { RelayPushDto } from './dto/relay-devices.dto';
+import { hashRelayCredential } from './relay-credential.util';
+import { RelayDevice } from './relay-device.entity';
+import { RelayDevicesService } from './relay-devices.service';
+import { RelayHub } from './relay-hub.entity';
+import { RelayLimitsService } from './relay-limits.service';
+import { validateRelayPayload } from './relay-payload.validator';
+
+const GONE_REASONS = ['Unregistered', 'BadDeviceToken'];
+const DEFAULT_PRIORITY = 10;
+
+/** True when APNs says this token will never work again (410 / BadDeviceToken). */
+export function isApnsTokenGone(result: SendResult): boolean {
+  for (const entry of result.results ?? []) {
+    const failed = (entry.result?.failed ?? []) as Array<{
+      status?: string | number;
+      response?: { reason?: string };
+    }>;
+    for (const f of failed) {
+      if (
+        Number(f.status) === 410 ||
+        GONE_REASONS.includes(f.response?.reason ?? '')
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+@Injectable()
+export class RelayPushService {
+  private readonly logger = new Logger(RelayPushService.name);
+
+  constructor(
+    @InjectRepository(RelayDevice)
+    private readonly devices: Repository<RelayDevice>,
+    @InjectRepository(RelayHub)
+    private readonly hubs: Repository<RelayHub>,
+    private readonly relay: RelayDevicesService,
+    private readonly limits: RelayLimitsService,
+    private readonly settings: ServerSettingsService,
+    private readonly ios: IOSPushService,
+  ) {}
+
+  /**
+   * Sends one push to the device that owns `credential`. The topic and the
+   * APNs token come from the stored row, never from the caller.
+   */
+  async push(
+    credential: string,
+    dto: RelayPushDto,
+  ): Promise<{ status: 'sent' }> {
+    const device = await this.devices.findOne({
+      where: { credentialHash: hashRelayCredential(credential) },
+    });
+    if (!device) {
+      throw new UnauthorizedException('invalid credential');
+    }
+    if (device.status === 'revoked') {
+      throw new ForbiddenException({ status: 'revoked' });
+    }
+    if (device.status === 'gone') {
+      throw new HttpException({ status: 'gone' }, HttpStatus.GONE);
+    }
+
+    const hub = device.hubId
+      ? await this.hubs.findOne({ where: { hubId: device.hubId } })
+      : null;
+    if (hub?.blocked) {
+      throw new ForbiddenException({ status: 'hub-blocked' });
+    }
+    if (!(await this.settings.isAllowedPushAppId(device.appId))) {
+      throw new ForbiddenException({ status: 'app-not-allowed' });
+    }
+
+    const problems = validateRelayPayload(dto.payload);
+    if (problems.length > 0) {
+      throw new BadRequestException({ status: 'invalid-payload', problems });
+    }
+
+    const decision = await this.limits.consume(device, hub);
+    if (!decision.allowed) {
+      throw new HttpException(
+        {
+          status: 'rate-limited',
+          scope: decision.scope,
+          retryAfter: decision.retryAfter,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    const request: ExternalNotifyRequestIosDto = {
+      platform: ExternalPlatform.IOS,
+      deviceData: { token: device.apnsToken },
+      payload: {
+        encrypted: {
+          payload: dto.payload,
+          priority: dto.priority ?? DEFAULT_PRIORITY,
+          topic: device.appId,
+        },
+      },
+    };
+
+    const result = await this.ios.sendPrebuilt(request);
+    if (result.success) {
+      return { status: 'sent' };
+    }
+
+    if (isApnsTokenGone(result)) {
+      await this.relay.markGone(device);
+      throw new HttpException({ status: 'gone' }, HttpStatus.GONE);
+    }
+
+    await this.devices.update(device.id, {
+      failedCount: device.failedCount + 1,
+    });
+    this.logger.warn(
+      `relay push failed for device ${device.id}: ${result.error ?? 'unknown'}`,
+    );
+    throw new HttpException(
+      { status: 'failed', reason: result.error ?? 'APNs send failed' },
+      HttpStatus.BAD_GATEWAY,
+    );
+  }
+}

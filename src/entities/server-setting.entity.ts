@@ -83,6 +83,12 @@ export enum ServerSettingType {
   RateLimitBlockMs = 'RateLimitBlockMs',
   RateLimitMessagesRps = 'RateLimitMessagesRps',
   RateLimitMessagesTtlMs = 'RateLimitMessagesTtlMs',
+  RateLimitRelayBurst = 'RateLimitRelayBurst',
+  RateLimitRelayDaily = 'RateLimitRelayDaily',
+  RateLimitRelayMonthly = 'RateLimitRelayMonthly',
+
+  // Relay devices (anonymous push relay)
+  RelayDevicesEnabled = 'RelayDevicesEnabled',
 
   // CORS
   CorsOrigin = 'CorsOrigin',

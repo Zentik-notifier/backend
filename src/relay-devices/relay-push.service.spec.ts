@@ -1,0 +1,209 @@
+import {
+  ForbiddenException,
+  HttpException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { hashRelayCredential } from './relay-credential.util';
+import { isApnsTokenGone, RelayPushService } from './relay-push.service';
+import { FakeRepo, makeDevice } from './relay-test-utils';
+import { RelayDevice } from './relay-device.entity';
+import { RelayHub } from './relay-hub.entity';
+
+const CREDENTIAL = 'rdc_' + 'k'.repeat(43);
+const payload = () => ({
+  aps: { alert: { title: 'Activity' }, 'mutable-content': 1 },
+  e: 'envelope',
+});
+
+const sentOk = { success: true, results: [] };
+const apnsFailure = (status: number, reason: string) => ({
+  success: false,
+  error: `APNs error: ${reason}`,
+  results: [
+    { result: { failed: [{ status: String(status), response: { reason } }] } },
+  ],
+});
+
+async function build(
+  over: {
+    device?: Partial<RelayDevice>;
+    limit?: any;
+    send?: any;
+    appAllowed?: boolean;
+  } = {},
+) {
+  const devices = new FakeRepo<RelayDevice>();
+  const hubs = new FakeRepo<RelayHub>(['hubId']);
+  await devices.save(
+    makeDevice({
+      credentialHash: hashRelayCredential(CREDENTIAL),
+      ...over.device,
+    }),
+  );
+  const relay = { markGone: jest.fn() };
+  const limits = {
+    consume: jest.fn(async () => over.limit ?? { allowed: true }),
+  };
+  const settings = {
+    isAllowedPushAppId: jest.fn(async () => over.appAllowed ?? true),
+  };
+  const ios = {
+    sendPrebuilt: jest.fn(async (_req: unknown) => over.send ?? sentOk),
+  };
+  const service = new RelayPushService(
+    devices as any,
+    hubs as any,
+    relay as any,
+    limits as any,
+    settings as any,
+    ios as any,
+  );
+  return { service, devices, hubs, relay, limits, ios };
+}
+
+describe('RelayPushService', () => {
+  it('sends to the stored token and topic only (credential-only targeting)', async () => {
+    const { service, ios, devices } = await build();
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).resolves.toEqual({ status: 'sent' });
+    const req = ios.sendPrebuilt.mock.calls[0][0] as any;
+    expect(req.deviceData.token).toBe(devices.rows[0].apnsToken);
+    expect(req.payload.encrypted.topic).toBe('app.dominevo.viewer');
+    expect(req.payload.encrypted.payload).toEqual(payload());
+    expect(req.payload.encrypted.priority).toBe(10);
+  });
+
+  it('ignores a token or topic smuggled in the request', async () => {
+    const { service, ios, devices } = await build();
+    const dto: any = {
+      payload: payload(),
+      token: 'ff'.repeat(32),
+      topic: 'com.evil.app',
+      deviceData: { token: 'ee' },
+    };
+    await service.push(CREDENTIAL, dto);
+    const req = ios.sendPrebuilt.mock.calls[0][0] as any;
+    expect(req.deviceData.token).toBe(devices.rows[0].apnsToken);
+    expect(req.payload.encrypted.topic).toBe('app.dominevo.viewer');
+  });
+
+  it('refuses an unknown credential', async () => {
+    const { service, ios } = await build();
+    await expect(
+      service.push('rdc_' + 'n'.repeat(43), { payload: payload() }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+  });
+
+  it('answers 403 revoked and 410 gone without sending', async () => {
+    const revoked = await build({ device: { status: 'revoked' } });
+    await expect(
+      revoked.service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    const gone = await build({ device: { status: 'gone' } });
+    await expect(
+      gone.service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toMatchObject({ status: 410 });
+    expect(revoked.ios.sendPrebuilt).not.toHaveBeenCalled();
+    expect(gone.ios.sendPrebuilt).not.toHaveBeenCalled();
+  });
+
+  it('refuses a blocked hub', async () => {
+    const { service, hubs, ios } = await build();
+    await hubs.save({ hubId: 'hub-0000001', blocked: true } as RelayHub);
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+  });
+
+  it('refuses a stored appId that left the allow-list', async () => {
+    const { service, ios } = await build({ appAllowed: false });
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+  });
+
+  it('refuses a payload of the wrong shape with 400', async () => {
+    const { service, ios } = await build();
+    const bad: any = payload();
+    bad.aps.alert.body = 'readable spam';
+    await expect(
+      service.push(CREDENTIAL, { payload: bad }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+  });
+
+  it('answers 429 with retryAfter over the cap and does not send', async () => {
+    const { service, ios } = await build({
+      limit: { allowed: false, scope: 'daily', retryAfter: 600 },
+    });
+    const err = await service
+      .push(CREDENTIAL, { payload: payload() })
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(HttpException);
+    expect(err.getStatus()).toBe(429);
+    expect(err.getResponse()).toEqual({
+      status: 'rate-limited',
+      scope: 'daily',
+      retryAfter: 600,
+    });
+    expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+  });
+
+  it('APNs 410 marks the device gone and tells the hub', async () => {
+    const { service, relay } = await build({
+      send: apnsFailure(410, 'Unregistered'),
+    });
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toMatchObject({ status: 410 });
+    expect(relay.markGone).toHaveBeenCalledTimes(1);
+  });
+
+  it('APNs BadDeviceToken also marks the device gone', async () => {
+    const { service, relay } = await build({
+      send: apnsFailure(400, 'BadDeviceToken'),
+    });
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toMatchObject({ status: 410 });
+    expect(relay.markGone).toHaveBeenCalled();
+  });
+
+  it('another APNs failure is a 502 that counts a failure and keeps the device', async () => {
+    const { service, relay, devices } = await build({
+      send: apnsFailure(500, 'InternalServerError'),
+    });
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toMatchObject({ status: 502 });
+    expect(relay.markGone).not.toHaveBeenCalled();
+    expect(devices.rows[0].failedCount).toBe(1);
+    expect(devices.rows[0].status).toBe('active');
+  });
+
+  it('there is no idle garbage collection: an old device with no activity still sends', async () => {
+    const { service } = await build({
+      device: { lastSeenAt: new Date('2020-01-01'), lastPushAt: null },
+    });
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).resolves.toEqual({ status: 'sent' });
+  });
+});
+
+describe('isApnsTokenGone', () => {
+  it('detects 410 and BadDeviceToken only', () => {
+    expect(isApnsTokenGone(apnsFailure(410, 'x') as any)).toBe(true);
+    expect(isApnsTokenGone(apnsFailure(400, 'BadDeviceToken') as any)).toBe(
+      true,
+    );
+    expect(isApnsTokenGone(apnsFailure(429, 'TooManyRequests') as any)).toBe(
+      false,
+    );
+    expect(isApnsTokenGone({ success: false } as any)).toBe(false);
+  });
+});

@@ -187,6 +187,8 @@ async function bootstrap() {
   logger.log('⏳ Creating NestJS application...');
 
   const app = await NestFactory.create(AppModule, {
+    // Keep the raw JSON body: relay App Attest assertions sign its SHA-256
+    rawBody: true,
     // bufferLogs: true, // Buffer logs until custom logger is set
   });
 

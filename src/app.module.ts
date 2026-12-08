@@ -34,6 +34,7 @@ import { ServerSettingsService } from './server-manager/server-settings.service'
 import { ServerSettingType } from './entities/server-setting.entity';
 import { ChangelogModule } from './changelog/changelog.module';
 import { ExternalNotifySystemModule } from './external-notify-system/external-notify-system.module';
+import { RelayDevicesModule } from './relay-devices/relay-devices.module';
 
 @Module({
   imports: [
@@ -105,6 +106,7 @@ import { ExternalNotifySystemModule } from './external-notify-system/external-no
     EntityExecutionModule,
     ChangelogModule,
     ExternalNotifySystemModule,
+    RelayDevicesModule,
   ],
   controllers: [AppController],
   providers: [

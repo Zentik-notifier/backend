@@ -73,6 +73,7 @@
     "jsonwebtoken": "^9.0.2",
     "nest-winston": "^1.10.2",
     "node-apn": "^3.0.0",
+    "node-app-attest": "^2.2.0",
     "nodemailer": "^7.0.5",
     "openid-client": "^6.6.3",
     "passport": "^0.7.0",
