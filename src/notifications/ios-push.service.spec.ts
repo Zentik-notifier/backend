@@ -60,6 +60,9 @@ describe('IOSPushService', () => {
         {
           provide: ServerSettingsService,
           useValue: {
+            getEffectiveApnBundleId: jest
+              .fn()
+              .mockResolvedValue('com.test.app'),
             getSettingByType: jest.fn().mockResolvedValue({
               valueText: 'com.test.app',
             }),

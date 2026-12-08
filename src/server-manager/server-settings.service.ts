@@ -12,6 +12,12 @@ import {
 import { v4 } from 'uuid';
 import * as crypto from 'crypto';
 
+export const DEFAULT_APN_BUNDLE_ID = 'com.apocaliss92.zentik';
+export const ZENTIK_APP_BUNDLE_IDS = [
+  DEFAULT_APN_BUNDLE_ID,
+  'com.apocaliss92.zentik.dev',
+];
+
 @Injectable()
 export class ServerSettingsService {
   private readonly logger = new Logger(ServerSettingsService.name);
@@ -761,12 +767,21 @@ export class ServerSettingsService {
       .filter((id) => id.length > 0);
   }
 
+  /** The APNs topic of the Zentik app on this server; single source for sender and allow-list. */
+  async getEffectiveApnBundleId(): Promise<string> {
+    return (
+      (await this.getStringValue(ServerSettingType.ApnBundleId)) ||
+      DEFAULT_APN_BUNDLE_ID
+    );
+  }
+
   async isAllowedPushAppId(appId: string): Promise<boolean> {
-    const allowed = await this.getPushAllowedAppIds();
-    if (allowed.includes(appId)) {
+    if (ZENTIK_APP_BUNDLE_IDS.includes(appId)) {
       return true;
     }
-    const bundleId = await this.getStringValue(ServerSettingType.ApnBundleId);
-    return !!bundleId && bundleId === appId;
+    if (appId === (await this.getEffectiveApnBundleId())) {
+      return true;
+    }
+    return (await this.getPushAllowedAppIds()).includes(appId);
   }
 }

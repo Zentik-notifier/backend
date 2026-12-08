@@ -171,6 +171,7 @@ export class UsersService {
     if (existingDevice) {
       // Update existing device with new information
       Object.assign(existingDevice, registerDeviceDto);
+      existingDevice.appId = registerDeviceDto.appId ?? null;
       // Ensure onlyLocal has a default value if not provided
       if (registerDeviceDto.onlyLocal === undefined) {
         existingDevice.onlyLocal = existingDevice.onlyLocal ?? false;

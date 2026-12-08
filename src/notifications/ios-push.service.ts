@@ -414,12 +414,7 @@ export class IOSPushService {
 
     const topic =
       device?.appId ||
-      (
-        await this.serverSettingsService.getSettingByType(
-          ServerSettingType.ApnBundleId,
-        )
-      )?.valueText ||
-      'com.apocaliss92.zentik';
+      (await this.serverSettingsService.getEffectiveApnBundleId());
     const notification_apn = new apn.Notification();
     notification_apn.rawPayload = payload;
     notification_apn.priority = priority;

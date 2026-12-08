@@ -444,6 +444,16 @@ describe('UsersService', () => {
       expect(userDevicesRepository.save).not.toHaveBeenCalled();
     });
 
+    it('resets appId to the Zentik app when a device re-registers without it', async () => {
+      jest
+        .spyOn(userDevicesRepository, 'findOne')
+        .mockResolvedValue({ id: 'd1', appId: 'app.dominevo.viewer' } as any);
+      await service.registerDevice('user-1', { ...dto, appId: undefined });
+      expect(userDevicesRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ appId: null }),
+      );
+    });
+
     it('does not consult the allow-list when no appId is given', async () => {
       await service.registerDevice('user-1', { ...dto, appId: undefined });
       expect(
