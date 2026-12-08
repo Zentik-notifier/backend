@@ -51,6 +51,34 @@ export class FakeRepo<T extends Row> {
     return { affected };
   }
 
+  /**
+   * Emulates INCREMENT_UNDER_CAP_SQL for unit specs; the real statement is
+   * proven on Postgres in relay-limits.pg.spec.ts.
+   */
+  async query(_sql: string, p: any[]): Promise<any> {
+    const [id, dayStart, monthStart, now, daily, monthly] = p;
+    const row = this.rows.find((r) => r[this.keys[0]] === id) as any;
+    if (!row) return [[], 0];
+    const day =
+      row.pushDayStart && row.pushDayStart >= dayStart ? row.pushCountDay : 0;
+    const month =
+      row.pushMonthStart && row.pushMonthStart >= monthStart
+        ? row.pushCountMonth
+        : 0;
+    if ((daily !== 0 && day >= daily) || (monthly !== 0 && month >= monthly)) {
+      return [[], 0];
+    }
+    Object.assign(row, {
+      pushCount: row.pushCount + 1,
+      pushCountDay: day + 1,
+      pushDayStart: dayStart,
+      pushCountMonth: month + 1,
+      pushMonthStart: monthStart,
+      lastPushAt: now,
+    });
+    return [[{ id }], 1];
+  }
+
   async count(opts: { where: Row }): Promise<number> {
     return this.rows.filter((r) => this.matches(r, opts.where)).length;
   }

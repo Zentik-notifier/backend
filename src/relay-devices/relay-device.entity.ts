@@ -58,13 +58,13 @@ export class RelayDevice {
   @Column({ type: 'varchar', length: 16, default: 'active' })
   status: RelayDeviceStatus;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'timestamptz', default: () => 'CURRENT_TIMESTAMP' })
   lastSeenAt: Date;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   lastPushAt: Date | null;
 
   @Column({ type: 'integer', default: 0 })
@@ -73,13 +73,13 @@ export class RelayDevice {
   @Column({ type: 'integer', default: 0 })
   pushCountDay: number;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   pushDayStart: Date | null;
 
   @Column({ type: 'integer', default: 0 })
   pushCountMonth: number;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   pushMonthStart: Date | null;
 
   @Column({ type: 'integer', default: 0 })
@@ -95,7 +95,7 @@ export class RelayDevice {
   @Column({ type: 'integer', nullable: true })
   limitMonthly: number | null;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   revokedAt: Date | null;
 
   @Column({ type: 'varchar', length: 32, nullable: true })

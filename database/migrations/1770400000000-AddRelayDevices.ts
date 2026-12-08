@@ -55,19 +55,19 @@ export class AddRelayDevices1770400000000 implements MigrationInterface {
         "credentialPrefix" character varying(16) NOT NULL,
         "hubId" character varying(128),
         "status" character varying(16) NOT NULL DEFAULT 'active',
-        "createdAt" TIMESTAMP NOT NULL DEFAULT now(),
-        "lastSeenAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        "lastPushAt" TIMESTAMP,
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "lastSeenAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "lastPushAt" TIMESTAMPTZ,
         "pushCount" integer NOT NULL DEFAULT 0,
         "pushCountDay" integer NOT NULL DEFAULT 0,
-        "pushDayStart" TIMESTAMP,
+        "pushDayStart" TIMESTAMPTZ,
         "pushCountMonth" integer NOT NULL DEFAULT 0,
-        "pushMonthStart" TIMESTAMP,
+        "pushMonthStart" TIMESTAMPTZ,
         "failedCount" integer NOT NULL DEFAULT 0,
         "limitBurst" integer,
         "limitDaily" integer,
         "limitMonthly" integer,
-        "revokedAt" TIMESTAMP,
+        "revokedAt" TIMESTAMPTZ,
         "revokedReason" character varying(32),
         "createdIpHash" character varying(64),
         CONSTRAINT "PK_relay_devices_id" PRIMARY KEY ("id")
@@ -88,8 +88,8 @@ export class AddRelayDevices1770400000000 implements MigrationInterface {
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "relay_challenges" (
         "id" character varying(64) NOT NULL,
-        "expiresAt" TIMESTAMP NOT NULL,
-        "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "expiresAt" TIMESTAMPTZ NOT NULL,
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT "PK_relay_challenges_id" PRIMARY KEY ("id")
       )`);
     await queryRunner.query(
@@ -104,8 +104,8 @@ export class AddRelayDevices1770400000000 implements MigrationInterface {
         "limitDaily" integer,
         "limitMonthly" integer,
         "note" text,
-        "createdAt" TIMESTAMP NOT NULL DEFAULT now(),
-        "updatedAt" TIMESTAMP NOT NULL DEFAULT now(),
+        "createdAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
+        "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT now(),
         CONSTRAINT "PK_relay_hubs_hubId" PRIMARY KEY ("hubId")
       )`);
   }

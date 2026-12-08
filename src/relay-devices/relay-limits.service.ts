@@ -34,6 +34,20 @@ function secondsUntil(now: Date, target: Date): number {
   return Math.max(1, Math.ceil((target.getTime() - now.getTime()) / 1000));
 }
 
+/** Params: id, dayStart, monthStart, now, dailyCap, monthlyCap (0 = unlimited). */
+export const INCREMENT_UNDER_CAP_SQL = `
+UPDATE "relay_devices" SET
+  "pushCount" = "pushCount" + 1,
+  "pushCountDay" = CASE WHEN "pushDayStart" >= $2::timestamptz THEN "pushCountDay" + 1 ELSE 1 END,
+  "pushDayStart" = $2::timestamptz,
+  "pushCountMonth" = CASE WHEN "pushMonthStart" >= $3::timestamptz THEN "pushCountMonth" + 1 ELSE 1 END,
+  "pushMonthStart" = $3::timestamptz,
+  "lastPushAt" = $4::timestamptz
+WHERE "id" = $1
+  AND ($5::int = 0 OR (CASE WHEN "pushDayStart" >= $2::timestamptz THEN "pushCountDay" ELSE 0 END) < $5::int)
+  AND ($6::int = 0 OR (CASE WHEN "pushMonthStart" >= $3::timestamptz THEN "pushCountMonth" ELSE 0 END) < $6::int)
+RETURNING "id"`;
+
 @Injectable()
 export class RelayLimitsService {
   /** Sliding window of recent send times per device (single-node burst guard). */
@@ -68,6 +82,12 @@ export class RelayLimitsService {
   /**
    * Checks the caps for one send attempt and, when allowed, counts it. The
    * caps count attempts, so a failing APNs does not buy a free retry loop.
+   *
+   * Daily and monthly counters move in ONE atomic UPDATE (window rollover,
+   * increment and under-cap guard in the same statement), so concurrent sends
+   * cannot overshoot a cap; zero rows updated means the cap was hit.
+   * The burst window is an in-memory sliding window: it is per process
+   * (single-node) and resets on restart; run one relay node or accept N x burst.
    */
   async consume(
     device: RelayDevice,
@@ -76,17 +96,54 @@ export class RelayLimitsService {
   ): Promise<RelayLimitDecision> {
     const limits = await this.resolveLimits(device, hub);
 
+    const windowStart = now.getTime() - RELAY_BURST_WINDOW_MS;
+    const recent = (this.recent.get(device.id) ?? []).filter(
+      (t) => t > windowStart,
+    );
+    this.recent.set(device.id, recent);
+    if (limits.burst > 0 && recent.length >= limits.burst) {
+      return {
+        allowed: false,
+        scope: 'burst',
+        retryAfter: secondsUntil(
+          now,
+          new Date(recent[0] + RELAY_BURST_WINDOW_MS),
+        ),
+      };
+    }
+
     const dayStart = startOfUtcDay(now);
     const monthStart = startOfUtcMonth(now);
-    const dayCount =
-      device.pushDayStart && device.pushDayStart >= dayStart
-        ? device.pushCountDay
-        : 0;
-    const monthCount =
-      device.pushMonthStart && device.pushMonthStart >= monthStart
-        ? device.pushCountMonth
-        : 0;
+    const raw: unknown = await this.devices.query(INCREMENT_UNDER_CAP_SQL, [
+      device.id,
+      dayStart,
+      monthStart,
+      now,
+      limits.daily,
+      limits.monthly,
+    ]);
+    // pg UPDATE .. RETURNING comes back as [rows, affected] through TypeORM.
+    const rows = Array.isArray(raw) && Array.isArray(raw[0]) ? raw[0] : raw;
+    if (Array.isArray(rows) && rows.length === 1) {
+      recent.push(now.getTime());
+      return { allowed: true };
+    }
+    return this.capHit(device.id, limits, now, dayStart, monthStart);
+  }
 
+  /** Which cap stopped the send (re-read, so the answer is current). */
+  private async capHit(
+    id: string,
+    limits: RelayLimits,
+    now: Date,
+    dayStart: Date,
+    monthStart: Date,
+  ): Promise<RelayLimitDecision> {
+    const fresh = await this.devices.findOne({ where: { id } });
+    const monthCount =
+      fresh?.pushMonthStart && fresh.pushMonthStart >= monthStart
+        ? fresh.pushCountMonth
+        : 0;
     if (limits.monthly > 0 && monthCount >= limits.monthly) {
       const next = new Date(
         Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
@@ -97,41 +154,11 @@ export class RelayLimitsService {
         retryAfter: secondsUntil(now, next),
       };
     }
-    if (limits.daily > 0 && dayCount >= limits.daily) {
-      const next = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
-      return {
-        allowed: false,
-        scope: 'daily',
-        retryAfter: secondsUntil(now, next),
-      };
-    }
-
-    const windowStart = now.getTime() - RELAY_BURST_WINDOW_MS;
-    const recent = (this.recent.get(device.id) ?? []).filter(
-      (t) => t > windowStart,
-    );
-    if (limits.burst > 0 && recent.length >= limits.burst) {
-      this.recent.set(device.id, recent);
-      return {
-        allowed: false,
-        scope: 'burst',
-        retryAfter: secondsUntil(
-          now,
-          new Date(recent[0] + RELAY_BURST_WINDOW_MS),
-        ),
-      };
-    }
-    recent.push(now.getTime());
-    this.recent.set(device.id, recent);
-
-    await this.devices.update(device.id, {
-      pushCount: device.pushCount + 1,
-      pushCountDay: dayCount + 1,
-      pushDayStart: dayStart,
-      pushCountMonth: monthCount + 1,
-      pushMonthStart: monthStart,
-      lastPushAt: now,
-    });
-    return { allowed: true };
+    const next = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+    return {
+      allowed: false,
+      scope: 'daily',
+      retryAfter: secondsUntil(now, next),
+    };
   }
 }

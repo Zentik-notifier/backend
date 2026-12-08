@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 export const APP_ATTEST_VERIFIER = Symbol('APP_ATTEST_VERIFIER');
 
@@ -39,16 +39,36 @@ export interface AppAttestVerifier {
   verifyAssertion(input: VerifyAssertionInput): Promise<{ signCount: number }>;
 }
 
+/** The attestation library could not be loaded: a server fault, never the client's. */
+export class AppAttestUnavailableError extends Error {}
+
 type NodeAppAttest = typeof import('node-app-attest');
 
 @Injectable()
 export class NodeAppAttestVerifier implements AppAttestVerifier {
+  private readonly logger = new Logger(NodeAppAttestVerifier.name);
   private lib: Promise<NodeAppAttest> | null = null;
 
-  /** The library is ESM-only; it loads on first use (require(esm), Node >= 22.12). */
-  private load(): Promise<NodeAppAttest> {
-    this.lib ??= import('node-app-attest');
-    return this.lib;
+  /**
+   * The library is ESM-only and loads on first use (require(esm), needs Node
+   * >= 22.12). A load failure is logged as an error naming the cause and
+   * surfaces as AppAttestUnavailableError (503), not as a client 401.
+   */
+  private async load(): Promise<NodeAppAttest> {
+    try {
+      this.lib ??= import('node-app-attest');
+      return await this.lib;
+    } catch (error) {
+      this.lib = null;
+      const cause = (error as Error).message;
+      this.logger.error(
+        `App Attest library failed to load on Node ${process.versions.node} ` +
+          `(needs Node >= 22.12 for require(esm)): ${cause}`,
+      );
+      throw new AppAttestUnavailableError(
+        `node-app-attest not loadable: ${cause}`,
+      );
+    }
   }
 
   async verifyAttestation(

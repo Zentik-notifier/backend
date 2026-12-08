@@ -17,7 +17,11 @@ import {
   RelayDeviceEventInfo,
 } from '../events/event-tracking.service';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
-import { APP_ATTEST_VERIFIER, AppAttestVerifier } from './app-attest.verifier';
+import {
+  APP_ATTEST_VERIFIER,
+  AppAttestUnavailableError,
+  AppAttestVerifier,
+} from './app-attest.verifier';
 import {
   RegisterRelayDeviceDto,
   RelayChallengeDto,
@@ -38,6 +42,18 @@ import {
 } from './relay-devices.constants';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
+
+/**
+ * Operational notes:
+ * - `hubId` is chosen by the caller (the phone relays what its hub said), so
+ *   blocking or limiting a hub is a SOFT control: an abuser can register under
+ *   a new hubId. Per-device limits, revoke and the App Attest requirement are
+ *   the hard controls.
+ * - The per-IP throttles key on the client IP; they are only meaningful when
+ *   the server's `trust proxy` / RateLimitTrustProxyEnabled matches the real
+ *   proxy chain, otherwise every client looks like the proxy (or can spoof
+ *   X-Forwarded-For).
+ */
 
 /** What the controller extracts from the HTTP request. */
 export interface RelayRequestContext {
@@ -149,6 +165,9 @@ export class RelayDevicesService {
         teamIdentifier: teamId,
       });
     } catch (error) {
+      if (error instanceof AppAttestUnavailableError) {
+        throw new ServiceUnavailableException('attestation unavailable');
+      }
       this.logger.warn(`attestation refused: ${(error as Error).message}`);
       throw new UnauthorizedException('attestation refused');
     }
@@ -359,6 +378,9 @@ export class RelayDevicesService {
         signCount: device.attestCounter,
       });
     } catch (error) {
+      if (error instanceof AppAttestUnavailableError) {
+        throw new ServiceUnavailableException('attestation unavailable');
+      }
       this.logger.warn(
         `assertion refused for relay device ${device.id}: ${(error as Error).message}`,
       );

@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
+import { configureBodyParsers } from '../common/body-parser.config';
 import { RelayDevicesController } from './relay-devices.controller';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayFeatureGuard } from './relay-feature.guard';
@@ -26,9 +27,9 @@ async function boot(enabled: boolean) {
       { provide: RelayPushService, useValue: push },
     ],
   }).compile();
-  const app: INestApplication = moduleRef.createNestApplication({
-    rawBody: true,
-  });
+  const app: INestApplication = moduleRef.createNestApplication();
+  // the exact wiring main.ts uses; no injected rawBody
+  configureBodyParsers(app);
   await app.init();
   return { app, relay, push };
 }

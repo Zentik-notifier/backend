@@ -18,7 +18,7 @@ import dataSource from '../ormconfig';
 import { ensureAdminBucket } from './seeds/admin-bucket.seed';
 import { ensurePublicBucket } from './seeds/public-bucket.seed';
 import { ensureOAuthProviders } from './seeds/oauth-providers.seed';
-import * as bodyParser from 'body-parser';
+import { configureBodyParsers } from './common/body-parser.config';
 import { API_PREFIX } from './common/services/url-builder.service';
 
 // Global reference to the application instance
@@ -187,8 +187,6 @@ async function bootstrap() {
   logger.log('⏳ Creating NestJS application...');
 
   const app = await NestFactory.create(AppModule, {
-    // Keep the raw JSON body: relay App Attest assertions sign its SHA-256
-    rawBody: true,
     // bufferLogs: true, // Buffer logs until custom logger is set
   });
 
@@ -198,9 +196,7 @@ async function bootstrap() {
     exclude: ['message', 'template', 'transform'],
   });
 
-  const bodyLimit = process.env.BODY_PARSER_LIMIT ?? '10mb';
-  app.use(bodyParser.json({ limit: bodyLimit }));
-  app.use(bodyParser.urlencoded({ extended: true, limit: bodyLimit }));
+  configureBodyParsers(app);
 
   app.useGlobalPipes(
     new ValidationPipe({
