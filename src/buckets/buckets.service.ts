@@ -142,6 +142,31 @@ export class BucketsService {
     return reloaded ?? saved;
   }
 
+  /**
+   * Buckets the user owns or holds an explicit permission on. Unlike
+   * `findAll`, public and admin-visible buckets are NOT included, so this
+   * answers "is this user a member of anything" regardless of server-wide
+   * buckets.
+   */
+  async findOwnedOrShared(userId: string): Promise<Bucket[]> {
+    const owned = await this.bucketsRepository.find({
+      where: { user: { id: userId } },
+      relations: ['user'],
+    });
+    if (owned.length > 0) return owned;
+
+    return this.bucketsRepository
+      .createQueryBuilder('bucket')
+      .leftJoinAndSelect('bucket.user', 'user')
+      .innerJoin(
+        'entity_permissions',
+        'ep',
+        'ep.resourceType = :resourceType AND ep.resourceId = bucket.id AND ep.userId = :userId',
+        { resourceType: ResourceType.BUCKET, userId },
+      )
+      .getMany();
+  }
+
   async findAll(userId: string): Promise<Bucket[]> {
     const ownedBuckets = await this.bucketsRepository.find({
       where: { user: { id: userId } },

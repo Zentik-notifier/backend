@@ -12,6 +12,7 @@ describe('DefaultBucketListener', () => {
   let listener: DefaultBucketListener;
   const bucketsService = {
     findAll: jest.fn(),
+    findOwnedOrShared: jest.fn(),
     create: jest.fn(),
     remove: jest.fn(),
   };
@@ -33,7 +34,7 @@ describe('DefaultBucketListener', () => {
   });
 
   it('creates the default bucket and a token scoped to it', async () => {
-    bucketsService.findAll.mockResolvedValue([]);
+    bucketsService.findOwnedOrShared.mockResolvedValue([]);
     bucketsService.create.mockResolvedValue({ id: 'bucket-1' });
 
     await listener.handleUserRegistered({ userId: 'user-1' });
@@ -50,7 +51,7 @@ describe('DefaultBucketListener', () => {
   });
 
   it('is skipped when the user already has buckets', async () => {
-    bucketsService.findAll.mockResolvedValue([{ id: 'existing' }]);
+    bucketsService.findOwnedOrShared.mockResolvedValue([{ id: 'existing' }]);
 
     await listener.handleUserRegistered({ userId: 'user-1' });
 
@@ -60,9 +61,23 @@ describe('DefaultBucketListener', () => {
     ).not.toHaveBeenCalled();
   });
 
+  it('still creates the default bucket when a public bucket exists on the server', async () => {
+    // findAll also returns PUBLIC and admin-visible buckets; only owned or
+    // shared ones may count as "already has buckets".
+    bucketsService.findAll.mockResolvedValue([
+      { id: 'public-zentik', isPublic: true, user: { id: 'someone-else' } },
+    ]);
+    bucketsService.findOwnedOrShared.mockResolvedValue([]);
+    bucketsService.create.mockResolvedValue({ id: 'bucket-1' });
+
+    await listener.handleUserRegistered({ userId: 'user-1' });
+
+    expect(bucketsService.create).toHaveBeenCalledTimes(1);
+  });
+
   it('is idempotent: a second event creates nothing more', async () => {
     const owned: Array<{ id: string }> = [];
-    bucketsService.findAll.mockImplementation(async () => [...owned]);
+    bucketsService.findOwnedOrShared.mockImplementation(async () => [...owned]);
     bucketsService.create.mockImplementation(async () => {
       owned.push({ id: 'bucket-1' });
       return { id: 'bucket-1' };
@@ -78,7 +93,7 @@ describe('DefaultBucketListener', () => {
   });
 
   it('rolls the bucket back when the token cannot be created', async () => {
-    bucketsService.findAll.mockResolvedValue([]);
+    bucketsService.findOwnedOrShared.mockResolvedValue([]);
     bucketsService.create.mockResolvedValue({ id: 'bucket-1' });
     accessTokenService.createAccessTokenForBucket.mockRejectedValue(
       new Error('token failed'),
@@ -98,7 +113,7 @@ describe('DefaultBucketListener', () => {
   };
 
   it('repairs a default bucket that has no onboarding token', async () => {
-    bucketsService.findAll.mockResolvedValue([ownDefault]);
+    bucketsService.findOwnedOrShared.mockResolvedValue([ownDefault]);
     accessTokenService.getUserAccessTokens.mockResolvedValue([
       { scopes: ['message-bucket-creation:other'] },
     ]);
@@ -114,7 +129,7 @@ describe('DefaultBucketListener', () => {
   });
 
   it('does nothing when the default bucket already has its token', async () => {
-    bucketsService.findAll.mockResolvedValue([ownDefault]);
+    bucketsService.findOwnedOrShared.mockResolvedValue([ownDefault]);
     accessTokenService.getUserAccessTokens.mockResolvedValue([
       { scopes: ['message-bucket-creation:bucket-1'] },
     ]);

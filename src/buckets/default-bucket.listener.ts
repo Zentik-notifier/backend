@@ -28,7 +28,9 @@ export class DefaultBucketListener {
   async handleUserRegistered(payload: UserRegisteredPayload): Promise<void> {
     const { userId } = payload;
 
-    const existing = await this.bucketsService.findAll(userId);
+    // Not findAll: that also lists public and admin-visible buckets, which
+    // every user sees on a server that has e.g. a public bucket.
+    const existing = await this.bucketsService.findOwnedOrShared(userId);
 
     // Intended: a user who is already in ANY bucket (including one shared with
     // them) gets no default bucket. The only thing we still repair is our own

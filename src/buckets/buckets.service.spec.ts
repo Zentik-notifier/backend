@@ -277,6 +277,41 @@ describe('BucketsService', () => {
     });
   });
 
+  describe('findOwnedOrShared', () => {
+    it('returns owned buckets without touching public or admin ones', async () => {
+      (bucketsRepository.find as jest.Mock).mockResolvedValueOnce([mockBucket]);
+
+      const result = await service.findOwnedOrShared('user-1');
+
+      expect(result).toEqual([mockBucket]);
+      expect(bucketsRepository.find).toHaveBeenCalledTimes(1);
+      expect(bucketsRepository.find).not.toHaveBeenCalledWith(
+        expect.objectContaining({ where: { isPublic: true } }),
+      );
+    });
+
+    it('falls back to entity permissions when the user owns nothing', async () => {
+      (bucketsRepository.find as jest.Mock).mockResolvedValueOnce([]);
+      const shared = { ...mockBucket, id: 'bucket-2' };
+      const qb = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        innerJoin: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([shared]),
+      };
+      jest
+        .spyOn(bucketsRepository, 'createQueryBuilder')
+        .mockReturnValue(qb as any);
+
+      expect(await service.findOwnedOrShared('user-1')).toEqual([shared]);
+      expect(qb.innerJoin).toHaveBeenCalledWith(
+        'entity_permissions',
+        'ep',
+        expect.any(String),
+        expect.objectContaining({ userId: 'user-1' }),
+      );
+    });
+  });
+
   describe('findOne', () => {
     it('should return bucket when user owns it', async () => {
       const result = await service.findOne('bucket-1', 'user-1');
