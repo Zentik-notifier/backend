@@ -64,6 +64,8 @@ describe('NotificationsService', () => {
     where: jest.fn().mockReturnThis(),
     andWhere: jest.fn().mockReturnThis(),
     orderBy: jest.fn().mockReturnThis(),
+    addOrderBy: jest.fn().mockReturnThis(),
+    limit: jest.fn().mockReturnThis(),
     getMany: jest.fn(),
     getOne: jest.fn(),
   };
@@ -244,6 +246,133 @@ describe('NotificationsService', () => {
         'notification.createdAt',
         'DESC',
       );
+    });
+  });
+
+  describe('findPageByUserDeviceToken', () => {
+    const device = { id: 'device-1', userId: 'user-1' };
+    const row = (n: number) => ({
+      id: `n-${n}`,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, n)),
+    });
+
+    beforeEach(() => {
+      mockUsersService.findDeviceByUserToken.mockResolvedValue(device);
+      mockUrlBuilderService.processNotifications.mockImplementation(
+        (rows: any[]) => rows,
+      );
+      mockQueryBuilder.getMany.mockReset();
+    });
+
+    it('scopes to the calling device and orders ascending by (createdAt, id)', async () => {
+      mockQueryBuilder.getMany.mockResolvedValue([row(1)]);
+
+      await service.findPageByUserDeviceToken('user-1', 'tok', {});
+
+      expect(mockUsersService.findDeviceByUserToken).toHaveBeenCalledWith(
+        'user-1',
+        'tok',
+      );
+      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+        'notification.userDeviceId = :userDeviceId',
+        { userDeviceId: 'device-1' },
+      );
+      expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
+        'notification.createdAt',
+        'ASC',
+      );
+      expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'notification.id',
+        'ASC',
+      );
+    });
+
+    it('rejects an unknown device without querying rows', async () => {
+      mockUsersService.findDeviceByUserToken.mockResolvedValue(null);
+      await expect(
+        service.findPageByUserDeviceToken('user-1', 'tok', {}),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockQueryBuilder.getMany).not.toHaveBeenCalled();
+    });
+
+    it('uses an exclusive keyset condition for the cursor and ignores createdAfter', async () => {
+      mockQueryBuilder.andWhere.mockClear();
+      mockQueryBuilder.getMany.mockResolvedValue([]);
+      const after = { createdAt: new Date(Date.UTC(2026, 0, 1)), id: 'n-0' };
+
+      await service.findPageByUserDeviceToken('user-1', 'tok', {
+        after,
+        createdAfter: new Date(0),
+      });
+
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledTimes(1);
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        '(notification.createdAt, notification.id) > (:afterCreatedAt, :afterId)',
+        { afterCreatedAt: after.createdAt, afterId: after.id },
+      );
+    });
+
+    it('uses createdAfter only when there is no cursor', async () => {
+      mockQueryBuilder.andWhere.mockClear();
+      mockQueryBuilder.getMany.mockResolvedValue([]);
+      const createdAfter = new Date(Date.UTC(2026, 0, 1));
+
+      await service.findPageByUserDeviceToken('user-1', 'tok', {
+        createdAfter,
+      });
+
+      expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+        'notification.createdAt > :createdAfter',
+        { createdAfter },
+      );
+    });
+
+    it('returns hasMore=false and the last item as cursor when the page is not full', async () => {
+      mockQueryBuilder.getMany.mockResolvedValue([row(1), row(2)]);
+
+      const page = await service.findPageByUserDeviceToken('user-1', 'tok', {
+        limit: 5,
+      });
+
+      expect(page.items.map((i) => i.id)).toEqual(['n-1', 'n-2']);
+      expect(page.hasMore).toBe(false);
+      expect(page.nextCursor).toEqual({
+        createdAt: row(2).createdAt,
+        id: 'n-2',
+      });
+    });
+
+    it('fetches limit+1, trims the extra row and reports hasMore', async () => {
+      mockQueryBuilder.getMany.mockResolvedValue([row(1), row(2), row(3)]);
+
+      const page = await service.findPageByUserDeviceToken('user-1', 'tok', {
+        limit: 2,
+      });
+
+      expect(mockQueryBuilder.limit).toHaveBeenCalledWith(3);
+      expect(page.items.map((i) => i.id)).toEqual(['n-1', 'n-2']);
+      expect(page.hasMore).toBe(true);
+      expect(page.nextCursor?.id).toBe('n-2');
+    });
+
+    it('returns a null cursor for an empty page', async () => {
+      mockQueryBuilder.getMany.mockResolvedValue([]);
+      const page = await service.findPageByUserDeviceToken('user-1', 'tok', {});
+      expect(page).toEqual({ items: [], nextCursor: null, hasMore: false });
+    });
+
+    it('clamps the limit to 1..500 and defaults to 200', async () => {
+      mockQueryBuilder.getMany.mockResolvedValue([]);
+      const limitFor = async (limit?: number) => {
+        mockQueryBuilder.limit.mockClear();
+        await service.findPageByUserDeviceToken('user-1', 'tok', { limit });
+        return mockQueryBuilder.limit.mock.calls[0][0];
+      };
+
+      expect(await limitFor(undefined)).toBe(201);
+      expect(await limitFor(0)).toBe(2);
+      expect(await limitFor(-5)).toBe(2);
+      expect(await limitFor(100000)).toBe(501);
     });
   });
 

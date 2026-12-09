@@ -66,6 +66,7 @@ import { ExtendDeviceTokenLength1770100000000 } from './database/migrations/1770
 import { AddTagsToMessages1770200000000 } from './database/migrations/1770200000000-AddTagsToMessages';
 import { AddPushAllowedAppIdsAndDeviceAppId1770300000000 } from './database/migrations/1770300000000-AddPushAllowedAppIdsAndDeviceAppId';
 import { AddRelayDevices1770400000000 } from './database/migrations/1770400000000-AddRelayDevices';
+import { AddNotificationsDeviceCursorIndex1770500000000 } from './database/migrations/1770500000000-AddNotificationsDeviceCursorIndex';
 
 config({ path: '.env' });
 
@@ -153,6 +154,7 @@ const dataSource = new DataSource({
     AddTagsToMessages1770200000000,
     AddPushAllowedAppIdsAndDeviceAppId1770300000000,
     AddRelayDevices1770400000000,
+    AddNotificationsDeviceCursorIndex1770500000000,
   ],
   migrationsTableName: 'migrations',
 });

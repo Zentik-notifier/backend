@@ -4,6 +4,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -14,6 +15,11 @@ import { User } from './user.entity';
 import { UserDevice } from './user-device.entity';
 
 @ObjectType()
+@Index('IDX_notifications_device_created_id', [
+  'userDeviceId',
+  'createdAt',
+  'id',
+])
 @Entity('notifications')
 export class Notification {
   @Field(() => ID)

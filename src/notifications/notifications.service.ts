@@ -8,6 +8,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
+import {
+  NOTIFICATIONS_PAGE_DEFAULT_LIMIT,
+  NOTIFICATIONS_PAGE_MAX_LIMIT,
+  NotificationsPage,
+  NotificationsPageInput,
+} from './dto/notifications-page.dto';
 import { UrlBuilderService } from '../common/services/url-builder.service';
 import { Notification } from '../entities/notification.entity';
 import { ServerSettingType } from '../entities/server-setting.entity';
@@ -37,6 +43,14 @@ import { NotificationServiceType } from './notifications.types';
 import { WebPushService } from './web-push.service';
 import { MessageReminderService } from '../messages/message-reminder.service';
 import { ConfigService } from '@nestjs/config';
+
+/** Clamp a requested page size to 1..500, defaulting to 200. */
+export function clampPageLimit(limit?: number | null): number {
+  if (limit === undefined || limit === null || !Number.isFinite(limit)) {
+    return NOTIFICATIONS_PAGE_DEFAULT_LIMIT;
+  }
+  return Math.min(NOTIFICATIONS_PAGE_MAX_LIMIT, Math.max(1, Math.trunc(limit)));
+}
 
 @Injectable()
 export class NotificationsService implements OnModuleInit {
@@ -901,6 +915,68 @@ export class NotificationsService implements OnModuleInit {
     }
 
     return this.findByUserDevice(device.id, userId);
+  }
+
+  /**
+   * Keyset page of the calling device's notifications, ascending by
+   * (createdAt, id). `after` is exclusive; `createdAfter` is only used when
+   * there is no cursor.
+   */
+  async findPageByUserDeviceToken(
+    userId: string,
+    deviceToken: string,
+    input: NotificationsPageInput,
+  ): Promise<NotificationsPage> {
+    const device = await this.usersService.findDeviceByUserToken(
+      userId,
+      deviceToken,
+    );
+    if (!device) {
+      this.logger.error(
+        `Device not found for user ${userId} with the provided token ${deviceToken}`,
+      );
+      throw new NotFoundException('Device not found');
+    }
+
+    const limit = clampPageLimit(input.limit);
+
+    const query = this.notificationsRepository
+      .createQueryBuilder('notification')
+      .leftJoinAndSelect('notification.user', 'user')
+      .leftJoinAndSelect('notification.message', 'message')
+      .leftJoinAndSelect('message.bucket', 'bucket')
+      .leftJoinAndSelect('notification.userDevice', 'userDevice')
+      .where('notification.userDeviceId = :userDeviceId', {
+        userDeviceId: device.id,
+      });
+
+    if (input.after) {
+      query.andWhere(
+        '(notification.createdAt, notification.id) > (:afterCreatedAt, :afterId)',
+        { afterCreatedAt: input.after.createdAt, afterId: input.after.id },
+      );
+    } else if (input.createdAfter) {
+      query.andWhere('notification.createdAt > :createdAfter', {
+        createdAfter: input.createdAfter,
+      });
+    }
+
+    const rows = await query
+      .orderBy('notification.createdAt', 'ASC')
+      .addOrderBy('notification.id', 'ASC')
+      .limit(limit + 1)
+      .getMany();
+
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const items = this.urlBuilderService.processNotifications(pageRows);
+    const last = pageRows[pageRows.length - 1];
+
+    return {
+      items,
+      nextCursor: last ? { createdAt: last.createdAt, id: last.id } : null,
+      hasMore,
+    };
   }
 
   /**

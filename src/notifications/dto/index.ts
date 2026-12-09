@@ -7,3 +7,5 @@ export {
   ExternalNotifyRequestDocDto,
   NotificationServicesInfoDto,
 } from './mark-received.dto';
+export * from './notifications-page.dto';
+export * from './client-metrics.dto';
