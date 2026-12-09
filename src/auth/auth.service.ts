@@ -6,6 +6,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -31,6 +32,10 @@ import {
   RegisterResponse,
 } from './dto/auth.dto';
 import { EmailService } from './email.service';
+import {
+  USER_REGISTERED_EVENT,
+  UserRegisteredPayload,
+} from './user-registered.event';
 import { SessionService } from './session.service';
 import { OAuthProviderType } from '../entities/oauth-provider.entity';
 
@@ -60,7 +65,23 @@ export class AuthService {
     private emailService: EmailService,
     private eventTrackingService: EventTrackingService,
     private serverSettingsService: ServerSettingsService,
+    private eventEmitter: EventEmitter2,
   ) {}
+
+  /**
+   * Announce a freshly created account so listeners can provision defaults
+   * (e.g. the first bucket). Never fails the registration.
+   */
+  private async announceNewUser(userId: string): Promise<void> {
+    try {
+      const payload: UserRegisteredPayload = { userId };
+      await this.eventEmitter.emitAsync(USER_REGISTERED_EVENT, payload);
+    } catch (error: any) {
+      this.logger.warn(
+        `Default provisioning failed for new user ${userId}: ${error?.message}`,
+      );
+    }
+  }
 
   private mapProviderToType(
     provider: string | undefined | null,
@@ -508,6 +529,7 @@ export class AuthService {
 
     // Track registration event only when a brand new user account is created via Apple Sign-In
     if (isNewUser && (authUser as any)?.id) {
+      await this.announceNewUser((authUser as any).id);
       try {
         await this.eventTrackingService.trackRegister((authUser as any).id);
         this.logger.debug(
@@ -697,6 +719,7 @@ export class AuthService {
 
     // Track registration event
     await this.eventTrackingService.trackRegister(savedUser.id);
+    await this.announceNewUser(savedUser.id);
 
     if (!skipEmailConfirmation && emailEnabled) {
       try {
@@ -1478,6 +1501,7 @@ export class AuthService {
         this.logger.log(
           `✅ User created: userId=${user.id}, provider=${providerTypeEnum}`,
         );
+        await this.announceNewUser(user.id);
         // Send welcome email for newly created OAuth users
         try {
           const inferredLocale: Locale =

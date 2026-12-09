@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -27,6 +28,7 @@ import {
 } from './dto';
 import { EmailService } from './email.service';
 import { SessionService } from './session.service';
+import { USER_REGISTERED_EVENT } from './user-registered.event';
 
 // Mock bcrypt
 jest.mock('bcryptjs', () => ({
@@ -121,7 +123,11 @@ describe('AuthService', () => {
     trackLoginOauth: jest.fn(),
   };
 
+  const mockEventEmitter = { emitAsync: jest.fn().mockResolvedValue([]) };
+
   beforeEach(async () => {
+    mockEventEmitter.emitAsync.mockClear();
+    mockEventEmitter.emitAsync.mockResolvedValue([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -156,6 +162,10 @@ describe('AuthService', () => {
         {
           provide: EventTrackingService,
           useValue: mockEventTrackingService,
+        },
+        {
+          provide: EventEmitter2,
+          useValue: mockEventEmitter,
         },
         {
           provide: ServerSettingsService,
@@ -311,6 +321,44 @@ describe('AuthService', () => {
         emailConfirmed: true,
       });
       expect(sessionService.createSession).toHaveBeenCalled();
+      expect(mockEventEmitter.emitAsync).toHaveBeenCalledWith(
+        USER_REGISTERED_EVENT,
+        { userId: mockUser.id },
+      );
+    });
+
+    it('should still register when default provisioning fails', async () => {
+      const { hash } = require('bcryptjs');
+      hash.mockResolvedValue('hashed-password');
+      mockEventEmitter.emitAsync.mockRejectedValue(new Error('boom'));
+      jest.spyOn(usersRepository, 'findOne').mockResolvedValue(null);
+      jest.spyOn(usersRepository, 'create').mockReturnValue(mockUser as User);
+      jest.spyOn(usersRepository, 'save').mockResolvedValue(mockUser as User);
+      jest.spyOn(service as any, 'generateTokens').mockResolvedValue({
+        accessToken: 'a',
+        refreshToken: 'r',
+        tokenId: 't',
+      });
+      jest
+        .spyOn(service as any, 'calculateRefreshTokenExpiration')
+        .mockReturnValue(new Date());
+      jest
+        .spyOn(sessionService, 'createSession')
+        .mockResolvedValue(mockUserSession as UserSession);
+
+      const result = await service.register(registerDto, context);
+
+      expect(result.accessToken).toBe('a');
+    });
+
+    it('should not announce a new user when registration conflicts', async () => {
+      jest
+        .spyOn(usersRepository, 'findOne')
+        .mockResolvedValue({ ...mockUser, email: registerDto.email } as User);
+      await expect(service.register(registerDto, context)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockEventEmitter.emitAsync).not.toHaveBeenCalled();
     });
 
     it('should throw ConflictException when email already exists', async () => {

@@ -12,6 +12,7 @@ import { EventsModule } from '../events/events.module';
 import { ExternalNotifySystemModule } from '../external-notify-system/external-notify-system.module';
 import { BucketsController } from './buckets.controller';
 import { BucketsService } from './buckets.service';
+import { DefaultBucketListener } from './default-bucket.listener';
 import { UserBucketResolver } from './user-bucket.resolver';
 
 @Module({
@@ -25,7 +26,7 @@ import { UserBucketResolver } from './user-bucket.resolver';
     CommonModule,
   ],
   controllers: [BucketsController],
-  providers: [BucketsService, UserBucketResolver],
+  providers: [BucketsService, UserBucketResolver, DefaultBucketListener],
   exports: [BucketsService],
 })
 export class BucketsModule {}
