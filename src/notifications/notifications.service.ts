@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
+import { createdAtMsExpr } from './notifications-page-index';
 import {
   NOTIFICATIONS_PAGE_DEFAULT_LIMIT,
   NOTIFICATIONS_PAGE_MAX_LIMIT,
@@ -44,14 +45,8 @@ import { WebPushService } from './web-push.service';
 import { MessageReminderService } from '../messages/message-reminder.service';
 import { ConfigService } from '@nestjs/config';
 
-/**
- * createdAt at millisecond precision. Cursors travel as JS Dates (ms), so the
- * keyset order and comparison must use the same precision or a boundary row
- * with sub-millisecond digits would be returned again on every page.
- * Matches the expression index IDX_notifications_device_created_id.
- */
-export const CREATED_AT_MS_SQL =
-  "date_trunc('milliseconds', notification.createdAt)";
+/** createdAt at millisecond precision; see notifications-page-index.ts. */
+export const CREATED_AT_MS_SQL = createdAtMsExpr('notification.createdAt');
 
 /** Clamp a requested page size to 1..500, defaulting to 200. */
 export function clampPageLimit(limit?: number | null): number {
@@ -941,9 +936,7 @@ export class NotificationsService implements OnModuleInit {
       deviceToken,
     );
     if (!device) {
-      this.logger.error(
-        `Device not found for user ${userId} with the provided token ${deviceToken}`,
-      );
+      this.logger.error(`Device not found for user ${userId} (page query)`);
       throw new NotFoundException('Device not found');
     }
 
@@ -965,7 +958,7 @@ export class NotificationsService implements OnModuleInit {
         { afterCreatedAt: input.after.createdAt, afterId: input.after.id },
       );
     } else if (input.createdAfter) {
-      query.andWhere('notification.createdAt > :createdAfter', {
+      query.andWhere(`${CREATED_AT_MS_SQL} > :createdAfter`, {
         createdAfter: input.createdAfter,
       });
     }

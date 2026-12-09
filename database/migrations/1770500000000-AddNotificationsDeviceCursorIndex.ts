@@ -1,22 +1,24 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
+import {
+  DROP_NOTIFICATIONS_PAGE_INDEX_SQL,
+  ensureNotificationsPageIndex,
+} from '../../src/notifications/notifications-page-index';
 
 export class AddNotificationsDeviceCursorIndex1770500000000
   implements MigrationInterface
 {
   name = 'AddNotificationsDeviceCursorIndex1770500000000';
 
-  // "createdAt" is timestamp WITHOUT time zone, so date_trunc is immutable.
-  // The expression must match CREATED_AT_MS_SQL in notifications.service.ts.
-  // The entity cannot declare it, so it is not an @Index there.
+  // CREATE INDEX CONCURRENTLY cannot run inside a transaction, and it avoids
+  // locking writes on a large notifications table.
+  transaction = false;
+
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      `CREATE INDEX IF NOT EXISTS "IDX_notifications_device_created_id" ON "notifications" ("userDeviceId", date_trunc('milliseconds', "createdAt"), "id")`,
-    );
+    // Drops an INVALID leftover from an interrupted build, then creates.
+    await ensureNotificationsPageIndex(queryRunner);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      `DROP INDEX IF EXISTS "IDX_notifications_device_created_id"`,
-    );
+    await queryRunner.query(DROP_NOTIFICATIONS_PAGE_INDEX_SQL);
   }
 }

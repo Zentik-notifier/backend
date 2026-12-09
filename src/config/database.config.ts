@@ -95,6 +95,9 @@ export const databaseConfig: TypeOrmModuleOptions = {
   // NOTE: Migrations are run automatically during app bootstrap (see main.ts)
   // For manual migration management, use: npm run migration:run/revert/show
   // synchronize should be FALSE in production - use migrations instead
+  // With synchronize on, TypeORM may drop indexes that are not in entity
+  // metadata, such as the expression index IDX_notifications_device_created_id;
+  // NotificationsPageIndexService recreates it at boot.
   synchronize: process.env.DB_SYNCHRONIZE === 'true',
   dropSchema: process.env.DB_DROP_SCHEMA === 'true',
   logging:

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AccessTokenService } from '../auth/access-token.service';
 import { BucketsService } from './buckets.service';
 import {
+  DEFAULT_BUCKET_DESCRIPTION,
   DEFAULT_BUCKET_NAME,
   DEFAULT_TOKEN_NAME,
   DefaultBucketListener,
@@ -9,8 +10,15 @@ import {
 
 describe('DefaultBucketListener', () => {
   let listener: DefaultBucketListener;
-  const bucketsService = { findAll: jest.fn(), create: jest.fn() };
-  const accessTokenService = { createAccessTokenForBucket: jest.fn() };
+  const bucketsService = {
+    findAll: jest.fn(),
+    create: jest.fn(),
+    remove: jest.fn(),
+  };
+  const accessTokenService = {
+    createAccessTokenForBucket: jest.fn(),
+    getUserAccessTokens: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.resetAllMocks();
@@ -67,5 +75,54 @@ describe('DefaultBucketListener', () => {
     expect(accessTokenService.createAccessTokenForBucket).toHaveBeenCalledTimes(
       1,
     );
+  });
+
+  it('rolls the bucket back when the token cannot be created', async () => {
+    bucketsService.findAll.mockResolvedValue([]);
+    bucketsService.create.mockResolvedValue({ id: 'bucket-1' });
+    accessTokenService.createAccessTokenForBucket.mockRejectedValue(
+      new Error('token failed'),
+    );
+
+    await expect(
+      listener.handleUserRegistered({ userId: 'user-1' }),
+    ).rejects.toThrow('token failed');
+    expect(bucketsService.remove).toHaveBeenCalledWith('bucket-1', 'user-1');
+  });
+
+  const ownDefault = {
+    id: 'bucket-1',
+    user: { id: 'user-1' },
+    name: DEFAULT_BUCKET_NAME,
+    description: DEFAULT_BUCKET_DESCRIPTION,
+  };
+
+  it('repairs a default bucket that has no onboarding token', async () => {
+    bucketsService.findAll.mockResolvedValue([ownDefault]);
+    accessTokenService.getUserAccessTokens.mockResolvedValue([
+      { scopes: ['message-bucket-creation:other'] },
+    ]);
+
+    await listener.handleUserRegistered({ userId: 'user-1' });
+
+    expect(bucketsService.create).not.toHaveBeenCalled();
+    expect(accessTokenService.createAccessTokenForBucket).toHaveBeenCalledWith(
+      'user-1',
+      'bucket-1',
+      DEFAULT_TOKEN_NAME,
+    );
+  });
+
+  it('does nothing when the default bucket already has its token', async () => {
+    bucketsService.findAll.mockResolvedValue([ownDefault]);
+    accessTokenService.getUserAccessTokens.mockResolvedValue([
+      { scopes: ['message-bucket-creation:bucket-1'] },
+    ]);
+
+    await listener.handleUserRegistered({ userId: 'user-1' });
+
+    expect(
+      accessTokenService.createAccessTokenForBucket,
+    ).not.toHaveBeenCalled();
   });
 });

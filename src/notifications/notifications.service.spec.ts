@@ -342,7 +342,7 @@ describe('NotificationsService', () => {
       });
 
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
-        'notification.createdAt > :createdAfter',
+        "date_trunc('milliseconds', notification.createdAt) > :createdAfter",
         { createdAfter },
       );
     });

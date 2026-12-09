@@ -17,6 +17,7 @@ export const CLIENT_METRICS_WINDOW_MS = 60 * 60 * 1000;
 export class ClientMetricsService {
   private readonly logger = new Logger('ClientMetrics');
   private readonly hits = new Map<string, number[]>();
+  private lastPrune = 0;
 
   constructor(private readonly usersService: UsersService) {}
 
@@ -75,14 +76,16 @@ export class ClientMetricsService {
     }
     recent.push(now);
     this.hits.set(deviceId, recent);
-    this.prune(now);
+    this.maybePrune(now);
     return true;
   }
 
-  private prune(now: number): void {
-    if (this.hits.size < 1000) {
+  /** Amortized: a full scan at most once per window, never per call. */
+  private maybePrune(now: number): void {
+    if (now - this.lastPrune < CLIENT_METRICS_WINDOW_MS) {
       return;
     }
+    this.lastPrune = now;
     for (const [key, times] of this.hits) {
       if (times.every((t) => now - t >= CLIENT_METRICS_WINDOW_MS)) {
         this.hits.delete(key);

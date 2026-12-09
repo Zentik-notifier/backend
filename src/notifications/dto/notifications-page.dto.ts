@@ -4,7 +4,7 @@ import {
   IsDate,
   IsInt,
   IsOptional,
-  IsString,
+  IsUUID,
   Max,
   Min,
   ValidateNested,
@@ -22,7 +22,7 @@ export class NotificationCursorInput {
   createdAt: Date;
 
   @Field()
-  @IsString()
+  @IsUUID()
   id: string;
 }
 

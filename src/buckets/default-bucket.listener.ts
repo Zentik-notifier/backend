@@ -29,7 +29,31 @@ export class DefaultBucketListener {
     const { userId } = payload;
 
     const existing = await this.bucketsService.findAll(userId);
+
+    // Intended: a user who is already in ANY bucket (including one shared with
+    // them) gets no default bucket. The only thing we still repair is our own
+    // default bucket that lost its token (a crash between the two steps).
     if (existing.length > 0) {
+      const ownDefault = existing.find(
+        (b) =>
+          b.user?.id === userId &&
+          b.name === DEFAULT_BUCKET_NAME &&
+          b.description === DEFAULT_BUCKET_DESCRIPTION,
+      );
+      if (
+        ownDefault &&
+        !(await this.hasOnboardingToken(userId, ownDefault.id))
+      ) {
+        await this.accessTokenService.createAccessTokenForBucket(
+          userId,
+          ownDefault.id,
+          DEFAULT_TOKEN_NAME,
+        );
+        this.logger.log(
+          `Repaired missing token for default bucket ${ownDefault.id} of user ${userId}`,
+        );
+        return;
+      }
       this.logger.debug(`User ${userId} already has buckets, skipping default`);
       return;
     }
@@ -38,11 +62,33 @@ export class DefaultBucketListener {
       name: DEFAULT_BUCKET_NAME,
       description: DEFAULT_BUCKET_DESCRIPTION,
     });
-    await this.accessTokenService.createAccessTokenForBucket(
-      userId,
-      bucket.id,
-      DEFAULT_TOKEN_NAME,
-    );
+    try {
+      await this.accessTokenService.createAccessTokenForBucket(
+        userId,
+        bucket.id,
+        DEFAULT_TOKEN_NAME,
+      );
+    } catch (error: any) {
+      // Compensate so the pair stays all-or-nothing; if even that fails the
+      // bucket is left and a later event repairs the token.
+      try {
+        await this.bucketsService.remove(bucket.id, userId);
+      } catch (removeError: any) {
+        this.logger.warn(
+          `Could not roll back default bucket ${bucket.id}: ${removeError?.message}`,
+        );
+      }
+      throw error;
+    }
     this.logger.log(`Created default bucket ${bucket.id} for user ${userId}`);
+  }
+
+  private async hasOnboardingToken(
+    userId: string,
+    bucketId: string,
+  ): Promise<boolean> {
+    const scope = `message-bucket-creation:${bucketId}`;
+    const tokens = await this.accessTokenService.getUserAccessTokens(userId);
+    return tokens.some((t) => t.scopes?.includes(scope));
   }
 }

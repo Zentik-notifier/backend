@@ -26,6 +26,7 @@ import { NotificationPostponeService } from './notification-postpone.service';
 import { NotificationPostponeScheduler } from './notification-postpone.scheduler';
 import { PushNotificationOrchestratorService } from './push-orchestrator.service';
 import { WebPushService } from './web-push.service';
+import { NotificationsPageIndexService } from './notifications-page-index.service';
 import { ClientMetricsService } from './client-metrics.service';
 import { NotificationsResolver } from './notifications.resolver';
 
@@ -63,6 +64,7 @@ import { NotificationsResolver } from './notifications.resolver';
     PushNotificationOrchestratorService,
     NotificationsResolver,
     ClientMetricsService,
+    NotificationsPageIndexService,
   ],
   exports: [
     NotificationsService,
