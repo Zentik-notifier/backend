@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtOrAccessTokenGuard } from '../auth/guards/jwt-or-access-token.guard';
+import { ClientMetricsService } from './client-metrics.service';
 import { NotificationsService } from './notifications.service';
 import { PushNotificationOrchestratorService } from './push-orchestrator.service';
 import { UsersService } from '../users/users.service';
@@ -51,6 +52,8 @@ describe('NotificationsResolver', () => {
     getPostponedNotifications: jest.fn(),
   };
 
+  const mockClientMetricsService = { reportForDeviceToken: jest.fn() };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -79,6 +82,10 @@ describe('NotificationsResolver', () => {
           provide: NotificationPostponeService,
           useValue: mockPostponeService,
         },
+        {
+          provide: ClientMetricsService,
+          useValue: mockClientMetricsService,
+        },
       ],
     })
       .overrideGuard(JwtOrAccessTokenGuard)
@@ -90,6 +97,35 @@ describe('NotificationsResolver', () => {
       module.get<NotificationsService>(NotificationsService);
 
     jest.clearAllMocks();
+  });
+
+  it('notificationsPage delegates with the caller and device token', async () => {
+    const page = { items: [], nextCursor: null, hasMore: false };
+    (mockNotificationsService as any).findPageByUserDeviceToken = jest
+      .fn()
+      .mockResolvedValue(page);
+    const input = { limit: 10 };
+
+    await expect(
+      resolver.notificationsPage(input, 'tok', 'user-1'),
+    ).resolves.toBe(page);
+    expect(
+      (mockNotificationsService as any).findPageByUserDeviceToken,
+    ).toHaveBeenCalledWith('user-1', 'tok', input);
+  });
+
+  it('reportClientMetrics returns the rate limit verdict', async () => {
+    mockClientMetricsService.reportForDeviceToken.mockResolvedValue(false);
+    const input = { kind: 'sync' };
+
+    await expect(
+      resolver.reportClientMetrics(input, 'tok', 'user-1'),
+    ).resolves.toBe(false);
+    expect(mockClientMetricsService.reportForDeviceToken).toHaveBeenCalledWith(
+      'user-1',
+      'tok',
+      input,
+    );
   });
 
   it('should be defined', () => {

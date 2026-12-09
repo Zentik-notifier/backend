@@ -128,6 +128,16 @@ input ChangelogEntryInput {
   type: String!
 }
 
+input ClientMetricsInput {
+  appVersion: String
+  durationMs: Int
+  itemCount: Int
+  kind: String!
+  message: String
+  payloadBytes: Int
+  platform: String
+}
+
 input ConfirmEmailDto {
   code: String!
   locale: String
@@ -770,6 +780,7 @@ type Mutation {
   registerDevice(input: RegisterDeviceDto!): UserDevice!
   removeDevice(deviceId: String!): Boolean!
   removeDeviceByToken(deviceToken: String!): Boolean!
+  reportClientMetrics(input: ClientMetricsInput!): Boolean!
   requestEmailConfirmation(input: RequestEmailConfirmationDto!): EmailConfirmationResponseDto!
   requestPasswordReset(input: RequestPasswordResetDto!): PasswordResetResponseDto!
   resetPassword(input: ResetPasswordDto!): PasswordResetResponseDto!
@@ -901,6 +912,16 @@ input NotificationAttachmentDto {
   url: String
 }
 
+type NotificationCursor {
+  createdAt: DateTime!
+  id: String!
+}
+
+input NotificationCursorInput {
+  createdAt: DateTime!
+  id: String!
+}
+
 enum NotificationDeliveryType {
   CRITICAL
   NORMAL
@@ -919,6 +940,18 @@ type NotificationPostpone {
   updatedAt: DateTime!
   user: User!
   userId: String!
+}
+
+type NotificationsPage {
+  hasMore: Boolean!
+  items: [Notification!]!
+  nextCursor: NotificationCursor
+}
+
+input NotificationsPageInput {
+  after: NotificationCursorInput
+  createdAfter: DateTime
+  limit: Int
 }
 
 type NotificationServiceInfo {
@@ -1114,6 +1147,7 @@ type Query {
   notification(id: String!): Notification!
   notificationServices: [NotificationServiceInfo!]!
   notifications: [Notification!]!
+  notificationsPage(input: NotificationsPageInput!): NotificationsPage!
   oauthProvider(id: String!): OAuthProvider!
   payloadMapper(id: String!): PayloadMapper!
   payloadMappers: [PayloadMapper!]!

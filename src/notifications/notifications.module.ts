@@ -26,6 +26,7 @@ import { NotificationPostponeService } from './notification-postpone.service';
 import { NotificationPostponeScheduler } from './notification-postpone.scheduler';
 import { PushNotificationOrchestratorService } from './push-orchestrator.service';
 import { WebPushService } from './web-push.service';
+import { ClientMetricsService } from './client-metrics.service';
 import { NotificationsResolver } from './notifications.resolver';
 
 @Module({
@@ -61,6 +62,7 @@ import { NotificationsResolver } from './notifications.resolver';
     WebPushService,
     PushNotificationOrchestratorService,
     NotificationsResolver,
+    ClientMetricsService,
   ],
   exports: [
     NotificationsService,

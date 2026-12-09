@@ -17,7 +17,13 @@ import { EventsService } from '../events/events.service';
 import { CurrentUser } from '../graphql/decorators/current-user.decorator';
 import { DeviceToken } from '../graphql/decorators/device-token.decorator';
 import { GraphQLSubscriptionService } from '../graphql/services/graphql-subscription.service';
-import { NotificationServiceInfo } from './dto';
+import {
+  ClientMetricsInput,
+  NotificationServiceInfo,
+  NotificationsPage,
+  NotificationsPageInput,
+} from './dto';
+import { ClientMetricsService } from './client-metrics.service';
 import {
   PostponeNotificationDto,
   PostponeResponseDto,
@@ -111,6 +117,7 @@ export class NotificationsResolver {
     private postponeService: NotificationPostponeService,
     private subscriptionService: GraphQLSubscriptionService,
     private eventsService: EventsService,
+    private clientMetricsService: ClientMetricsService,
   ) {}
 
   @Query(() => [Notification])
@@ -119,6 +126,33 @@ export class NotificationsResolver {
     @CurrentUser('id') userId: string,
   ): Promise<Notification[]> {
     return this.notificationsService.findByUserDeviceToken(userId, deviceToken);
+  }
+
+  @Query(() => NotificationsPage)
+  async notificationsPage(
+    @Args('input') input: NotificationsPageInput,
+    @DeviceToken() deviceToken: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<NotificationsPage> {
+    return this.notificationsService.findPageByUserDeviceToken(
+      userId,
+      deviceToken,
+      input,
+    );
+  }
+
+  /** Client telemetry. Returns false when the device is rate limited. */
+  @Mutation(() => Boolean)
+  async reportClientMetrics(
+    @Args('input') input: ClientMetricsInput,
+    @DeviceToken() deviceToken: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<boolean> {
+    return this.clientMetricsService.reportForDeviceToken(
+      userId,
+      deviceToken,
+      input,
+    );
   }
 
   @Query(() => Notification)
