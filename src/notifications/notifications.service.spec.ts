@@ -278,7 +278,7 @@ describe('NotificationsService', () => {
         { userDeviceId: 'device-1' },
       );
       expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith(
-        'notification.createdAt',
+        "date_trunc('milliseconds', notification.createdAt)",
         'ASC',
       );
       expect(mockQueryBuilder.addOrderBy).toHaveBeenCalledWith(
@@ -307,9 +307,29 @@ describe('NotificationsService', () => {
 
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledTimes(1);
       expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
-        '(notification.createdAt, notification.id) > (:afterCreatedAt, :afterId)',
+        "(date_trunc('milliseconds', notification.createdAt), notification.id) > (:afterCreatedAt, :afterId)",
         { afterCreatedAt: after.createdAt, afterId: after.id },
       );
+    });
+
+    it('compares and orders at millisecond precision so a sub-millisecond boundary row is neither repeated nor skipped', async () => {
+      mockQueryBuilder.andWhere.mockClear();
+      mockQueryBuilder.orderBy.mockClear();
+      mockQueryBuilder.getMany.mockResolvedValue([]);
+      // A cursor from a row stored as .123456 is .123 in JS.
+      const after = {
+        createdAt: new Date('2026-01-01T00:00:00.123Z'),
+        id: 'n-1',
+      };
+
+      await service.findPageByUserDeviceToken('user-1', 'tok', { after });
+
+      const [where] = mockQueryBuilder.andWhere.mock.calls[0];
+      const [order] = mockQueryBuilder.orderBy.mock.calls[0];
+      expect(where).toContain(
+        "date_trunc('milliseconds', notification.createdAt)",
+      );
+      expect(order).toBe("date_trunc('milliseconds', notification.createdAt)");
     });
 
     it('uses createdAfter only when there is no cursor', async () => {

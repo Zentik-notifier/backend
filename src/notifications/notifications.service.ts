@@ -44,6 +44,15 @@ import { WebPushService } from './web-push.service';
 import { MessageReminderService } from '../messages/message-reminder.service';
 import { ConfigService } from '@nestjs/config';
 
+/**
+ * createdAt at millisecond precision. Cursors travel as JS Dates (ms), so the
+ * keyset order and comparison must use the same precision or a boundary row
+ * with sub-millisecond digits would be returned again on every page.
+ * Matches the expression index IDX_notifications_device_created_id.
+ */
+export const CREATED_AT_MS_SQL =
+  "date_trunc('milliseconds', notification.createdAt)";
+
 /** Clamp a requested page size to 1..500, defaulting to 200. */
 export function clampPageLimit(limit?: number | null): number {
   if (limit === undefined || limit === null || !Number.isFinite(limit)) {
@@ -952,7 +961,7 @@ export class NotificationsService implements OnModuleInit {
 
     if (input.after) {
       query.andWhere(
-        '(notification.createdAt, notification.id) > (:afterCreatedAt, :afterId)',
+        `(${CREATED_AT_MS_SQL}, notification.id) > (:afterCreatedAt, :afterId)`,
         { afterCreatedAt: input.after.createdAt, afterId: input.after.id },
       );
     } else if (input.createdAfter) {
@@ -962,7 +971,7 @@ export class NotificationsService implements OnModuleInit {
     }
 
     const rows = await query
-      .orderBy('notification.createdAt', 'ASC')
+      .orderBy(CREATED_AT_MS_SQL, 'ASC')
       .addOrderBy('notification.id', 'ASC')
       .limit(limit + 1)
       .getMany();
