@@ -114,6 +114,17 @@ describe('NotificationsResolver', () => {
     ).toHaveBeenCalledWith('user-1', 'tok', input);
   });
 
+  it('userHasNotifications needs no device token and delegates by user', async () => {
+    (mockNotificationsService as any).userHasNotifications = jest
+      .fn()
+      .mockResolvedValue(false);
+
+    await expect(resolver.userHasNotifications('user-1')).resolves.toBe(false);
+    expect(
+      (mockNotificationsService as any).userHasNotifications,
+    ).toHaveBeenCalledWith('user-1');
+  });
+
   it('reportClientMetrics returns the rate limit verdict', async () => {
     mockClientMetricsService.reportForDeviceToken.mockResolvedValue(false);
     const input = { kind: 'sync' };

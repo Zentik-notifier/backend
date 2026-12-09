@@ -141,6 +141,14 @@ export class NotificationsResolver {
     );
   }
 
+  /** Whether the account has any notification at all; works without a device token. */
+  @Query(() => Boolean)
+  async userHasNotifications(
+    @CurrentUser('id') userId: string,
+  ): Promise<boolean> {
+    return this.notificationsService.userHasNotifications(userId);
+  }
+
   /** Client telemetry. Returns false when the device is rate limited. */
   @Mutation(() => Boolean)
   async reportClientMetrics(

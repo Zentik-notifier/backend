@@ -1174,6 +1174,8 @@ type Query {
   userDevice: UserDevice
   userDevices: [UserDevice!]!
 
+  userHasNotifications: Boolean!
+
   """Get user logs with pagination and filtering"""
   userLogs(input: GetUserLogsInput!): PaginatedUserLogs!
   userNotificationStats(userId: String): UserNotificationStats!

@@ -249,6 +249,24 @@ describe('NotificationsService', () => {
     });
   });
 
+  describe('userHasNotifications', () => {
+    it('is true when the user has any notification, on any device', async () => {
+      mockRepository.findOne.mockResolvedValueOnce({ id: 'n-1' });
+
+      await expect(service.userHasNotifications('user-1')).resolves.toBe(true);
+      expect(mockRepository.findOne).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+        select: ['id'],
+      });
+    });
+
+    it('is false when the user has none', async () => {
+      mockRepository.findOne.mockResolvedValueOnce(null);
+
+      await expect(service.userHasNotifications('user-1')).resolves.toBe(false);
+    });
+  });
+
   describe('findPageByUserDeviceToken', () => {
     const device = { id: 'device-1', userId: 'user-1' };
     const row = (n: number) => ({

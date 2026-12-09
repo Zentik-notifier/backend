@@ -926,6 +926,18 @@ export class NotificationsService implements OnModuleInit {
    * (createdAt, id). `after` is exclusive; `createdAfter` is only used when
    * there is no cursor.
    */
+  /**
+   * User-scoped "has this account ever received a notification", for clients
+   * that have no device token yet (a web device before push is granted).
+   */
+  async userHasNotifications(userId: string): Promise<boolean> {
+    const row = await this.notificationsRepository.findOne({
+      where: { userId },
+      select: ['id'],
+    });
+    return row !== null;
+  }
+
   async findPageByUserDeviceToken(
     userId: string,
     deviceToken: string,
