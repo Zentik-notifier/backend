@@ -1,24 +1,33 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import {
-  DROP_NOTIFICATIONS_PAGE_INDEX_SQL,
-  ensureNotificationsPageIndex,
-} from '../../src/notifications/notifications-page-index';
+import { NOTIFICATIONS_PAGE_INDEX_NAME } from '../../src/notifications/notifications-page-index';
 
+/**
+ * Marker migration. The app runs migrations in TypeORM's "all" transaction
+ * mode, where CREATE INDEX CONCURRENTLY is impossible, and a plain CREATE
+ * INDEX would lock writes on a large notifications table. The index is built
+ * by NotificationsPageIndexService at boot, after migrations, in every mode.
+ * Here we only clear an INVALID leftover (fast), so the boot ensure rebuilds it.
+ */
 export class AddNotificationsDeviceCursorIndex1770500000000
   implements MigrationInterface
 {
   name = 'AddNotificationsDeviceCursorIndex1770500000000';
 
-  // CREATE INDEX CONCURRENTLY cannot run inside a transaction, and it avoids
-  // locking writes on a large notifications table.
-  transaction = false;
-
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Drops an INVALID leftover from an interrupted build, then creates.
-    await ensureNotificationsPageIndex(queryRunner);
+    const rows: Array<{ valid: boolean }> = await queryRunner.query(
+      `SELECT i.indisvalid AS valid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = $1`,
+      [NOTIFICATIONS_PAGE_INDEX_NAME],
+    );
+    if (rows.length > 0 && !rows[0].valid) {
+      await queryRunner.query(
+        `DROP INDEX IF EXISTS "${NOTIFICATIONS_PAGE_INDEX_NAME}"`,
+      );
+    }
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(DROP_NOTIFICATIONS_PAGE_INDEX_SQL);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS "${NOTIFICATIONS_PAGE_INDEX_NAME}"`,
+    );
   }
 }

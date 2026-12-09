@@ -3,10 +3,12 @@ import { DataSource } from 'typeorm';
 import { ensureNotificationsPageIndex } from './notifications-page-index';
 
 /**
- * Keeps the keyset-page expression index present. It is not in entity
- * metadata (TypeORM cannot declare expression indexes), so a database run with
- * DB_SYNCHRONIZE=true may drop it, and an interrupted CONCURRENTLY build can
- * leave it INVALID. Fire-and-forget: startup never waits for the build.
+ * The SOLE builder of the keyset-page expression index, in every mode. The
+ * migration cannot build it (migrations run in one transaction, where
+ * CONCURRENTLY is impossible). It also repairs the cases where the index goes
+ * missing: DB_SYNCHRONIZE=true drops it (not in entity metadata), and an
+ * interrupted CONCURRENTLY build leaves it INVALID. Runs after migrations;
+ * fire-and-forget, startup never waits for the build.
  */
 @Injectable()
 export class NotificationsPageIndexService implements OnModuleInit {
