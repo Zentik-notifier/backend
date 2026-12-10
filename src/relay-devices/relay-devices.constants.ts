@@ -12,7 +12,12 @@ export const RELAY_PLATFORM_IOS = 'ios';
 
 export const RELAY_MAX_PAYLOAD_BYTES = 4096;
 export const RELAY_MAX_ALERT_TITLE_LENGTH = 64;
-export const RELAY_ALLOWED_ROOT_KEYS = ['aps', 'e', 'a', 'n'] as const;
+/**
+ * Root keys of a relayed payload. `f` is the fingerprint of the key that sealed
+ * `e`, so a phone paired with several hubs knows which key opens it.
+ */
+export const RELAY_ALLOWED_ROOT_KEYS = ['aps', 'e', 'a', 'n', 'f'] as const;
+export const RELAY_MAX_KEY_FINGERPRINT_LENGTH = 128;
 export const RELAY_ALLOWED_APS_KEYS = [
   'alert',
   'sound',

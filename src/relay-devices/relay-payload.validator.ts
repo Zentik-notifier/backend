@@ -1,6 +1,7 @@
 import {
   RELAY_ALLOWED_APS_KEYS,
   RELAY_ALLOWED_ROOT_KEYS,
+  RELAY_MAX_KEY_FINGERPRINT_LENGTH,
   RELAY_MAX_ALERT_TITLE_LENGTH,
   RELAY_MAX_PAYLOAD_BYTES,
 } from './relay-devices.constants';
@@ -108,6 +109,16 @@ export function validateRelayPayload(payload: unknown): string[] {
     if (key in payload && typeof payload[key] !== 'string') {
       errors.push(`${key} must be a string`);
     }
+  }
+  if (
+    'f' in payload &&
+    (typeof payload.f !== 'string' ||
+      payload.f.length === 0 ||
+      payload.f.length > RELAY_MAX_KEY_FINGERPRINT_LENGTH)
+  ) {
+    errors.push(
+      `f must be a string of 1-${RELAY_MAX_KEY_FINGERPRINT_LENGTH} chars`,
+    );
   }
   validateAps(payload.aps, errors);
   return errors;

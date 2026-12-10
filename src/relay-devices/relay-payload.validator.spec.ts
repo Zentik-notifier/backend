@@ -38,6 +38,20 @@ describe('validateRelayPayload', () => {
     expect(validateRelayPayload(p).length).toBeGreaterThan(0);
   });
 
+  it('accepts a sealing-key fingerprint at the root', () => {
+    expect(validateRelayPayload({ ...good(), f: 'ab12cd34ef56' })).toEqual([]);
+  });
+
+  it.each([
+    ['non-string f', (p: any) => (p.f = 12)],
+    ['empty f', (p: any) => (p.f = '')],
+    ['long f', (p: any) => (p.f = 'x'.repeat(129))],
+  ])('refuses %s', (_name, mutate) => {
+    const p = good();
+    mutate(p);
+    expect(validateRelayPayload(p).length).toBeGreaterThan(0);
+  });
+
   it('refuses a payload over 4096 bytes', () => {
     const p = good();
     p.e = 'x'.repeat(5000);
