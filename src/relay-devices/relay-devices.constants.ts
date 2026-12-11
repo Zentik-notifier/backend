@@ -11,6 +11,12 @@ export const RELAY_ENVIRONMENT = 'production';
 export const RELAY_PLATFORM_IOS = 'ios';
 
 export const RELAY_MAX_PAYLOAD_BYTES = 4096;
+
+/** `alert` is the default (neutral alert + `aps`); `voip` is a PushKit call push. */
+export const RELAY_PUSH_TYPES = ['alert', 'voip'] as const;
+export type RelayPushType = (typeof RELAY_PUSH_TYPES)[number];
+/** PushKit topic suffix: the VoIP topic is `<bundle id>.voip`. */
+export const RELAY_VOIP_TOPIC_SUFFIX = '.voip';
 export const RELAY_MAX_ALERT_TITLE_LENGTH = 64;
 /**
  * Root keys of a relayed payload. `f` is the fingerprint of the key that sealed

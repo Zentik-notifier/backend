@@ -4,6 +4,7 @@ import {
   RELAY_MAX_KEY_FINGERPRINT_LENGTH,
   RELAY_MAX_ALERT_TITLE_LENGTH,
   RELAY_MAX_PAYLOAD_BYTES,
+  RELAY_PUSH_TYPES,
 } from './relay-devices.constants';
 
 const INTERRUPTION_LEVELS = ['passive', 'active', 'time-sensitive'];
@@ -86,8 +87,16 @@ function validateAps(aps: unknown, errors: string[]): void {
  * alert, so a leaked credential cannot be used to send readable spam.
  * Returns the list of problems; empty means accepted.
  */
-export function validateRelayPayload(payload: unknown): string[] {
+export function validateRelayPayload(
+  payload: unknown,
+  pushType?: unknown,
+): string[] {
   const errors: string[] = [];
+  const types: readonly unknown[] = RELAY_PUSH_TYPES;
+  if (pushType !== undefined && !types.includes(pushType)) {
+    return [`pushType must be one of ${RELAY_PUSH_TYPES.join(', ')}`];
+  }
+  const voip = pushType === 'voip';
   if (!isPlainObject(payload)) {
     return ['payload must be an object'];
   }
@@ -105,6 +114,18 @@ export function validateRelayPayload(payload: unknown): string[] {
   if (typeof payload.e !== 'string' || payload.e.length === 0) {
     errors.push('e must be a non-empty string');
   }
+  if (voip) {
+    // A call push carries no `aps`; the call id and the sealing-key
+    // fingerprint are needed to open the envelope.
+    if ('aps' in payload) {
+      errors.push('aps is not allowed on a voip push');
+    }
+    for (const key of ['n', 'f'] as const) {
+      if (typeof payload[key] !== 'string' || payload[key].length === 0) {
+        errors.push(`${key} is required on a voip push`);
+      }
+    }
+  }
   for (const key of ['a', 'n'] as const) {
     if (key in payload && typeof payload[key] !== 'string') {
       errors.push(`${key} must be a string`);
@@ -120,6 +141,8 @@ export function validateRelayPayload(payload: unknown): string[] {
       `f must be a string of 1-${RELAY_MAX_KEY_FINGERPRINT_LENGTH} chars`,
     );
   }
-  validateAps(payload.aps, errors);
+  if (!voip) {
+    validateAps(payload.aps, errors);
+  }
   return errors;
 }

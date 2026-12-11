@@ -101,9 +101,9 @@ describe('RelayDevicesController feature flag', () => {
       .set('Content-Type', 'application/json')
       .send('{"apnsToken":"' + 'ab'.repeat(32) + '"}')
       .expect(200);
-    const [id, token, ctx] = relay.updateToken.mock.calls[0];
+    const [id, patch, ctx] = relay.updateToken.mock.calls[0];
     expect(id).toBe(ID);
-    expect(token).toBe('ab'.repeat(32));
+    expect(patch).toEqual({ apnsToken: 'ab'.repeat(32), voipToken: undefined });
     expect(ctx).toMatchObject({
       method: 'PATCH',
       path: `/relay/devices/${ID}`,

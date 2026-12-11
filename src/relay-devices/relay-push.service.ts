@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   UnauthorizedException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -19,6 +20,7 @@ import { RelayDevice } from './relay-device.entity';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayHub } from './relay-hub.entity';
 import { RelayLimitsService } from './relay-limits.service';
+import { RELAY_VOIP_TOPIC_SUFFIX } from './relay-devices.constants';
 import { validateRelayPayload } from './relay-payload.validator';
 
 const GONE_REASONS = ['Unregistered', 'BadDeviceToken'];
@@ -89,9 +91,18 @@ export class RelayPushService {
       throw new ForbiddenException({ status: 'app-not-allowed' });
     }
 
-    const problems = validateRelayPayload(dto.payload);
+    const problems = validateRelayPayload(dto.payload, dto.pushType);
     if (problems.length > 0) {
       throw new BadRequestException({ status: 'invalid-payload', problems });
+    }
+
+    const voip = dto.pushType === 'voip';
+    if (voip && !device.voipToken) {
+      // Refused before the limiter: a push that cannot be sent costs no budget.
+      this.logger.warn(
+        `relay voip push refused for device ${device.id}: no voip token`,
+      );
+      throw new UnprocessableEntityException({ status: 'no-voip-token' });
     }
 
     const decision = await this.limits.consume(device, hub);
@@ -108,13 +119,21 @@ export class RelayPushService {
 
     const request: ExternalNotifyRequestIosDto = {
       platform: ExternalPlatform.IOS,
-      deviceData: { token: device.apnsToken },
+      deviceData: { token: voip ? (device.voipToken ?? '') : device.apnsToken },
       payload: {
-        encrypted: {
-          payload: dto.payload,
-          priority: dto.priority ?? DEFAULT_PRIORITY,
-          topic: device.appId,
-        },
+        encrypted: voip
+          ? {
+              payload: dto.payload,
+              priority: DEFAULT_PRIORITY,
+              topic: `${device.appId}${RELAY_VOIP_TOPIC_SUFFIX}`,
+              pushType: 'voip',
+              expiry: dto.expiration,
+            }
+          : {
+              payload: dto.payload,
+              priority: dto.priority ?? DEFAULT_PRIORITY,
+              topic: device.appId,
+            },
       },
     };
 
@@ -124,6 +143,14 @@ export class RelayPushService {
     }
 
     if (isApnsTokenGone(result)) {
+      if (voip) {
+        // Only the PushKit token died; the alert token may still be good.
+        await this.devices.update(device.id, { voipToken: null });
+        throw new HttpException(
+          { status: 'gone', tokenKind: 'voip' },
+          HttpStatus.GONE,
+        );
+      }
       await this.relay.markGone(device);
       throw new HttpException({ status: 'gone' }, HttpStatus.GONE);
     }

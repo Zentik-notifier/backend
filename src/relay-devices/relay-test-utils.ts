@@ -91,6 +91,7 @@ export function makeDevice(over: Partial<RelayDevice> = {}): RelayDevice {
     appId: 'app.dominevo.viewer',
     environment: 'production',
     apnsToken: 'aa'.repeat(32),
+    voipToken: null,
     attestKeyId: 'key-1',
     attestPublicKey: 'PEM',
     attestCounter: 0,

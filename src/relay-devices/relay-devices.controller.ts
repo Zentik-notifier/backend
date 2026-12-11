@@ -83,14 +83,20 @@ export class RelayDevicesController {
   }
 
   @Patch('devices/:id')
-  @ApiOperation({ summary: 'Update the APNs token (App Attest assertion)' })
+  @ApiOperation({
+    summary: 'Update the APNs and/or VoIP token (App Attest assertion)',
+  })
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRelayDeviceDto,
     @Req() req: RawBodyRequest,
     @Headers() headers: Record<string, string | undefined>,
   ) {
-    return this.relay.updateToken(id, dto.apnsToken, contextOf(req, headers));
+    return this.relay.updateToken(
+      id,
+      { apnsToken: dto.apnsToken, voipToken: dto.voipToken },
+      contextOf(req, headers),
+    );
   }
 
   @Post('devices/:id/credential')

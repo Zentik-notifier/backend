@@ -63,4 +63,38 @@ describe('validateRelayPayload', () => {
     expect(validateRelayPayload(null)).toHaveLength(1);
     expect(validateRelayPayload([])).toHaveLength(1);
   });
+
+  describe('voip pushType', () => {
+    const voip = () => ({ e: 'opaque-envelope', n: 'call-1', f: 'fp-1' });
+
+    it('accepts a call push without aps', () => {
+      expect(validateRelayPayload(voip(), 'voip')).toEqual([]);
+    });
+
+    it('refuses aps on a voip push', () => {
+      expect(
+        validateRelayPayload({ ...voip(), aps: good().aps }, 'voip'),
+      ).toEqual(expect.arrayContaining([expect.stringMatching(/aps/)]));
+    });
+
+    it.each(['e', 'n', 'f'])('refuses a voip push without %s', (key) => {
+      const p: Record<string, unknown> = voip();
+      delete p[key];
+      expect(validateRelayPayload(p, 'voip')).not.toEqual([]);
+    });
+
+    it('keeps the size and root-key limits', () => {
+      expect(
+        validateRelayPayload({ ...voip(), e: 'x'.repeat(5000) }, 'voip'),
+      ).not.toEqual([]);
+      expect(validateRelayPayload({ ...voip(), z: 1 }, 'voip')).not.toEqual([]);
+    });
+
+    it('refuses an unknown pushType and keeps alert unchanged', () => {
+      expect(validateRelayPayload(good(), 'background')).not.toEqual([]);
+      expect(validateRelayPayload(good(), 'alert')).toEqual([]);
+      expect(validateRelayPayload(voip(), 'alert')).not.toEqual([]);
+      expect(validateRelayPayload(voip())).not.toEqual([]);
+    });
+  });
 });

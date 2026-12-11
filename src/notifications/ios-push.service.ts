@@ -1003,6 +1003,12 @@ export class IOSPushService {
       if (variant.topic) {
         notification_apn.topic = variant.topic;
       }
+      if (variant.pushType) {
+        notification_apn.pushType = variant.pushType;
+      }
+      if (typeof variant.expiry === 'number') {
+        notification_apn.expiry = variant.expiry;
+      }
 
       // Estimate payload size in KB
       const payloadSizeBytes = Buffer.byteLength(

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -70,6 +71,11 @@ export interface RelayRequestContext {
 }
 
 const PG_UNIQUE_VIOLATION = '23505';
+
+export interface RelayTokenPatch {
+  apnsToken?: string;
+  voipToken?: string | null;
+}
 
 @Injectable()
 export class RelayDevicesService {
@@ -208,27 +214,44 @@ export class RelayDevicesService {
     return { relayDeviceId: saved.id, sendCredential: credential.credential };
   }
 
+  /**
+   * Updates the alert token and/or the PushKit token. `voipToken: null`
+   * withdraws the VoIP token; an absent field is left as it is.
+   */
   async updateToken(
     id: string,
-    apnsToken: string,
+    patch: RelayTokenPatch,
     ctx: RelayRequestContext,
   ): Promise<{ status: string }> {
+    if (patch.apnsToken === undefined && patch.voipToken === undefined) {
+      throw new BadRequestException('apnsToken or voipToken is required');
+    }
     const device = await this.requireDevice(id);
     this.refuseRevoked(device);
     await this.verifyAssertion(device, ctx);
 
-    const tokenChanged = device.apnsToken !== apnsToken;
-    const reactivated = device.status === 'gone';
-    await this.devices.update(device.id, {
-      apnsToken,
+    const changed: string[] = [];
+    const update: Partial<RelayDevice> = {
       status: 'active',
       lastSeenAt: new Date(),
-    });
-    if (tokenChanged || reactivated) {
+    };
+    if (patch.apnsToken !== undefined) {
+      update.apnsToken = patch.apnsToken;
+      if (device.apnsToken !== patch.apnsToken) changed.push('token');
+    }
+    if (patch.voipToken !== undefined) {
+      update.voipToken = patch.voipToken;
+      if ((device.voipToken ?? null) !== patch.voipToken) {
+        changed.push('voipToken');
+      }
+    }
+    const reactivated = device.status === 'gone';
+    await this.devices.update(device.id, update);
+    if (changed.length > 0 || reactivated) {
       await this.emit(() =>
         this.events.trackRelayDeviceUpdated(
           device.id,
-          this.eventInfo(device, { changed: ['token'] }),
+          this.eventInfo(device, { changed }),
         ),
       );
     }
@@ -289,6 +312,7 @@ export class RelayDevicesService {
       revokedAt: new Date(),
       revokedReason: by,
       apnsToken: '',
+      voipToken: null,
     });
     await this.emit(() =>
       this.events.trackRelayDeviceRevoked(

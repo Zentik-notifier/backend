@@ -206,4 +206,87 @@ describe('isApnsTokenGone', () => {
     );
     expect(isApnsTokenGone({ success: false } as any)).toBe(false);
   });
+
+  describe('voip push', () => {
+    const VOIP = 'ab'.repeat(32);
+    const call = () => ({ e: 'envelope', n: 'call-1', f: 'fp-1' });
+
+    it('goes to the voip token with the voip topic, type and expiration', async () => {
+      const { service, ios, limits } = await build({
+        device: { voipToken: VOIP },
+      });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: call(),
+          pushType: 'voip',
+          priority: 5,
+          expiration: 1900000000,
+        }),
+      ).resolves.toEqual({ status: 'sent' });
+      const req = ios.sendPrebuilt.mock.calls[0][0] as any;
+      expect(req.deviceData.token).toBe(VOIP);
+      expect(req.payload.encrypted).toMatchObject({
+        topic: 'app.dominevo.viewer.voip',
+        pushType: 'voip',
+        priority: 10,
+        expiry: 1900000000,
+        payload: call(),
+      });
+      expect(limits.consume).toHaveBeenCalledTimes(1);
+    });
+
+    it('is refused with a typed 422 when the device has no voip token', async () => {
+      const { service, ios, limits } = await build();
+      await expect(
+        service.push(CREDENTIAL, { payload: call(), pushType: 'voip' }),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: { status: 'no-voip-token' },
+      });
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+      expect(limits.consume).not.toHaveBeenCalled();
+    });
+
+    it('refuses aps on a voip push before sending', async () => {
+      const { service, ios } = await build({ device: { voipToken: VOIP } });
+      await expect(
+        service.push(CREDENTIAL, { payload: payload(), pushType: 'voip' }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+    });
+
+    it('is rate limited like an alert push', async () => {
+      const { service, ios } = await build({
+        device: { voipToken: VOIP },
+        limit: { allowed: false, scope: 'burst', retryAfter: 3 },
+      });
+      await expect(
+        service.push(CREDENTIAL, { payload: call(), pushType: 'voip' }),
+      ).rejects.toMatchObject({ status: 429 });
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+    });
+
+    it('a dead voip token clears only that token, not the device', async () => {
+      const { service, devices, relay } = await build({
+        device: { voipToken: VOIP },
+        send: apnsFailure(410, 'Unregistered'),
+      });
+      await expect(
+        service.push(CREDENTIAL, { payload: call(), pushType: 'voip' }),
+      ).rejects.toMatchObject({ status: 410 });
+      expect(devices.rows[0].voipToken).toBeNull();
+      expect(relay.markGone).not.toHaveBeenCalled();
+    });
+
+    it('an alert push never uses the voip token', async () => {
+      const { service, ios, devices } = await build({
+        device: { voipToken: VOIP },
+      });
+      await service.push(CREDENTIAL, { payload: payload() });
+      const req = ios.sendPrebuilt.mock.calls[0][0] as any;
+      expect(req.deviceData.token).toBe(devices.rows[0].apnsToken);
+      expect(req.payload.encrypted.pushType).toBeUndefined();
+      expect(req.payload.encrypted.topic).toBe('app.dominevo.viewer');
+    });
+  });
 });

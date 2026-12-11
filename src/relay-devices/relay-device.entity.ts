@@ -29,6 +29,10 @@ export class RelayDevice {
   @Column({ type: 'text' })
   apnsToken: string;
 
+  /** PushKit (VoIP) token; differs from `apnsToken`. Null = no call pushes. */
+  @Column({ type: 'text', nullable: true })
+  voipToken: string | null;
+
   @Index('UQ_relay_devices_attestKeyId', { unique: true })
   @Column({ type: 'varchar', length: 128 })
   attestKeyId: string;

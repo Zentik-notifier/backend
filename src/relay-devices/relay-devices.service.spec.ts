@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   UnauthorizedException,
@@ -205,7 +206,7 @@ describe('RelayDevicesService assertions and revoke', () => {
     const { service, devices, events, verifier } = build();
     const device = await devices.save(makeDevice());
     const newToken = 'cd'.repeat(32);
-    await service.updateToken(device.id, newToken, ctx());
+    await service.updateToken(device.id, { apnsToken: newToken }, ctx());
     expect(devices.rows[0].apnsToken).toBe(newToken);
     expect(devices.rows[0].attestCounter).toBe(1);
     const call = verifier.verifyAssertion.mock.calls[0][0];
@@ -227,10 +228,35 @@ describe('RelayDevicesService assertions and revoke', () => {
       new Error('invalid signature'),
     );
     await expect(
-      service.updateToken(device.id, 'cd'.repeat(32), ctx()),
+      service.updateToken(device.id, { apnsToken: 'cd'.repeat(32) }, ctx()),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(devices.rows[0].apnsToken).toBe(device.apnsToken);
     expect(devices.rows[0].attestCounter).toBe(0);
+  });
+
+  it('PATCH sets the voip token, and null withdraws it', async () => {
+    const { service, devices } = build();
+    const device = await devices.save(makeDevice());
+    const voip = 'ef'.repeat(32);
+    await service.updateToken(device.id, { voipToken: voip }, ctx());
+    expect(devices.rows[0].voipToken).toBe(voip);
+    expect(devices.rows[0].apnsToken).toBe(device.apnsToken);
+    await service.updateToken(
+      device.id,
+      { voipToken: null },
+      ctx({ challenge: 'B'.repeat(43) }),
+    );
+    expect(devices.rows[0].voipToken).toBeNull();
+    expect(devices.rows[0].apnsToken).toBe(device.apnsToken);
+  });
+
+  it('PATCH with neither token is a 400 and verifies nothing', async () => {
+    const { service, devices, verifier } = build();
+    const device = await devices.save(makeDevice());
+    await expect(
+      service.updateToken(device.id, {}, ctx()),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(verifier.verifyAssertion).not.toHaveBeenCalled();
   });
 
   it('refuses an assertion without a live challenge', async () => {
@@ -239,7 +265,7 @@ describe('RelayDevicesService assertions and revoke', () => {
     await expect(
       service.updateToken(
         device.id,
-        'cd'.repeat(32),
+        { apnsToken: 'cd'.repeat(32) },
         ctx({ challenge: 'C'.repeat(43) }),
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);
@@ -254,7 +280,7 @@ describe('RelayDevicesService assertions and revoke', () => {
     jest.spyOn(devices, 'findOne').mockResolvedValueOnce(stale as RelayDevice);
     devices.rows[0].attestCounter = 5;
     await expect(
-      service.updateToken(device.id, 'cd'.repeat(32), ctx()),
+      service.updateToken(device.id, { apnsToken: 'cd'.repeat(32) }, ctx()),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
@@ -329,7 +355,7 @@ describe('RelayDevicesService assertions and revoke', () => {
     const { service, devices } = build();
     const device = await devices.save(makeDevice({ status: 'revoked' }));
     await expect(
-      service.updateToken(device.id, 'cd'.repeat(32), ctx()),
+      service.updateToken(device.id, { apnsToken: 'cd'.repeat(32) }, ctx()),
     ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(
       service.rotateCredential(device.id, ctx({ method: 'POST' })),
@@ -339,7 +365,7 @@ describe('RelayDevicesService assertions and revoke', () => {
   it('a gone device is reactivated by a new token through an assertion', async () => {
     const { service, devices } = build();
     const device = await devices.save(makeDevice({ status: 'gone' }));
-    await service.updateToken(device.id, 'cd'.repeat(32), ctx());
+    await service.updateToken(device.id, { apnsToken: 'cd'.repeat(32) }, ctx());
     expect(devices.rows[0].status).toBe('active');
   });
 

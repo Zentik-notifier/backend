@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -9,6 +10,8 @@ import {
   Max,
   Min,
 } from 'class-validator';
+
+import { RELAY_PUSH_TYPES, RelayPushType } from '../relay-devices.constants';
 
 const APP_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9.-]{2,150}$/;
 const APNS_TOKEN_PATTERN = /^[0-9a-fA-F]{32,512}$/;
@@ -50,10 +53,20 @@ export class RegisterRelayDeviceDto {
 }
 
 export class UpdateRelayDeviceDto {
-  @ApiProperty({ description: 'New APNs device token (hex)' })
+  @ApiPropertyOptional({ description: 'New APNs device token (hex)' })
+  @IsOptional()
   @IsString()
   @Matches(APNS_TOKEN_PATTERN)
-  apnsToken!: string;
+  apnsToken?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'PushKit (VoIP) token (hex); null withdraws it',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(APNS_TOKEN_PATTERN)
+  voipToken?: string | null;
 }
 
 export class RelayPushDto {
@@ -69,6 +82,19 @@ export class RelayPushDto {
   @Min(5)
   @Max(10)
   priority?: number;
+
+  @ApiPropertyOptional({ enum: RELAY_PUSH_TYPES, default: 'alert' })
+  @IsOptional()
+  @IsIn(RELAY_PUSH_TYPES)
+  pushType?: RelayPushType;
+
+  @ApiPropertyOptional({
+    description: 'apns-expiration, UTC epoch seconds (0 = do not store)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expiration?: number;
 }
 
 export class RelayLimitsDto {
