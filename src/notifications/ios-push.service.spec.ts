@@ -208,6 +208,37 @@ describe('IOSPushService', () => {
       ).rejects.toThrow('APNs provider not initialized');
     });
 
+    it('never logs the full device token or the raw failure when APNs refuses', async () => {
+      const token = 'deadbeef'.repeat(8);
+      const logged: string[] = [];
+      const spy = jest
+        .spyOn((service as any).logger, 'error')
+        .mockImplementation((m: unknown) => {
+          logged.push(String(m));
+        });
+      mockProvider.send.mockResolvedValue({
+        sent: [],
+        failed: [
+          {
+            device: token,
+            status: '410',
+            response: { reason: 'Unregistered' },
+          },
+        ],
+      });
+      await service.sendPrebuilt({
+        platform: ExternalPlatform.IOS,
+        deviceData: { token },
+        payload: { payload: { e: 'x' }, priority: 10, topic: 'com.test.app' },
+      } as any);
+      spy.mockRestore();
+      const dump = logged.join('\n');
+      expect(dump).toContain('Unregistered');
+      expect(dump).toContain(token.slice(-6));
+      expect(dump).not.toContain(token);
+      expect(dump).not.toContain(token.slice(0, 8));
+    });
+
     it('should handle provider send throwing error', async () => {
       const deviceData = {
         token: 'test_device_token_123',

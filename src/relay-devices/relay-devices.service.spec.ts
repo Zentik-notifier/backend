@@ -369,6 +369,14 @@ describe('RelayDevicesService assertions and revoke', () => {
     expect(devices.rows[0].status).toBe('active');
   });
 
+  it('a voipToken-only PATCH does not revive a gone device', async () => {
+    const { service, devices } = build();
+    const device = await devices.save(makeDevice({ status: 'gone' }));
+    await service.updateToken(device.id, { voipToken: 'ef'.repeat(32) }, ctx());
+    expect(devices.rows[0].status).toBe('gone');
+    expect(devices.rows[0].voipToken).toBe('ef'.repeat(32));
+  });
+
   it('markGone records the APNs-gone event with the prefix only', async () => {
     const { service, devices, events } = build();
     const device = await devices.save(makeDevice());

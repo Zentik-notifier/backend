@@ -104,7 +104,10 @@ describe('RelayPushService', () => {
     const gone = await build({ device: { status: 'gone' } });
     await expect(
       gone.service.push(CREDENTIAL, { payload: payload() }),
-    ).rejects.toMatchObject({ status: 410 });
+    ).rejects.toMatchObject({
+      status: 410,
+      response: { status: 'gone', tokenKind: 'alert' },
+    });
     expect(revoked.ios.sendPrebuilt).not.toHaveBeenCalled();
     expect(gone.ios.sendPrebuilt).not.toHaveBeenCalled();
   });
@@ -276,6 +279,18 @@ describe('isApnsTokenGone', () => {
       ).rejects.toMatchObject({ status: 410 });
       expect(devices.rows[0].voipToken).toBeNull();
       expect(relay.markGone).not.toHaveBeenCalled();
+    });
+
+    it('a voip push to a gone device says the alert token is the dead one', async () => {
+      const { service } = await build({
+        device: { voipToken: VOIP, status: 'gone' },
+      });
+      await expect(
+        service.push(CREDENTIAL, { payload: call(), pushType: 'voip' }),
+      ).rejects.toMatchObject({
+        status: 410,
+        response: { tokenKind: 'alert' },
+      });
     });
 
     it('an alert push never uses the voip token', async () => {

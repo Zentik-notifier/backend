@@ -231,11 +231,12 @@ export class RelayDevicesService {
     await this.verifyAssertion(device, ctx);
 
     const changed: string[] = [];
-    const update: Partial<RelayDevice> = {
-      status: 'active',
-      lastSeenAt: new Date(),
-    };
+    const update: Partial<RelayDevice> = { lastSeenAt: new Date() };
+    // Only a fresh alert token revives a gone device.
+    const reactivated =
+      patch.apnsToken !== undefined && device.status === 'gone';
     if (patch.apnsToken !== undefined) {
+      update.status = 'active';
       update.apnsToken = patch.apnsToken;
       if (device.apnsToken !== patch.apnsToken) changed.push('token');
     }
@@ -245,7 +246,6 @@ export class RelayDevicesService {
         changed.push('voipToken');
       }
     }
-    const reactivated = device.status === 'gone';
     await this.devices.update(device.id, update);
     if (changed.length > 0 || reactivated) {
       await this.emit(() =>

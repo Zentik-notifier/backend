@@ -78,7 +78,10 @@ export class RelayPushService {
       throw new ForbiddenException({ status: 'revoked' });
     }
     if (device.status === 'gone') {
-      throw new HttpException({ status: 'gone' }, HttpStatus.GONE);
+      throw new HttpException(
+        { status: 'gone', tokenKind: 'alert' },
+        HttpStatus.GONE,
+      );
     }
 
     const hub = device.hubId
@@ -152,7 +155,10 @@ export class RelayPushService {
         );
       }
       await this.relay.markGone(device);
-      throw new HttpException({ status: 'gone' }, HttpStatus.GONE);
+      throw new HttpException(
+        { status: 'gone', tokenKind: 'alert' },
+        HttpStatus.GONE,
+      );
     }
 
     await this.devices.update(device.id, {

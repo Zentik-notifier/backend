@@ -947,7 +947,7 @@ export class IOSPushService {
       throw new Error('APNs provider not initialized');
     }
 
-    const subToken = `${String(token).substring(0, 8)}...`;
+    const subToken = `...${String(token).slice(-6)}`;
 
     // Normalize payload into three possible variants.
     // The DTO allows both a single-variant legacy shape and the
@@ -1040,9 +1040,7 @@ export class IOSPushService {
       if (!ok && apnResult.failed && apnResult.failed.length > 0) {
         for (const failed of apnResult.failed as any[]) {
           this.logger.error(
-            `❌ APN ${deliveryStrategy} error for device ${subToken}: ${JSON.stringify(
-              failed,
-            )}`,
+            `❌ APN ${deliveryStrategy} error for device ${subToken}: status=${String(failed?.status)} reason=${String(failed?.response?.reason ?? failed?.error?.message ?? 'unknown')}`,
           );
 
           const statusCode = Number(failed.status);
