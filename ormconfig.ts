@@ -68,6 +68,7 @@ import { AddPushAllowedAppIdsAndDeviceAppId1770300000000 } from './database/migr
 import { AddRelayDevices1770400000000 } from './database/migrations/1770400000000-AddRelayDevices';
 import { AddNotificationsDeviceCursorIndex1770500000000 } from './database/migrations/1770500000000-AddNotificationsDeviceCursorIndex';
 import { AddRelayDeviceVoipToken1770600000000 } from './database/migrations/1770600000000-AddRelayDeviceVoipToken';
+import { AddRelayDeviceAdminFields1770700000000 } from './database/migrations/1770700000000-AddRelayDeviceAdminFields';
 
 config({ path: '.env' });
 
@@ -157,6 +158,7 @@ const dataSource = new DataSource({
     AddRelayDevices1770400000000,
     AddNotificationsDeviceCursorIndex1770500000000,
     AddRelayDeviceVoipToken1770600000000,
+    AddRelayDeviceAdminFields1770700000000,
   ],
   migrationsTableName: 'migrations',
 });
