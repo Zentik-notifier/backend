@@ -75,6 +75,7 @@ const PG_UNIQUE_VIOLATION = '23505';
 export interface RelayTokenPatch {
   apnsToken?: string;
   voipToken?: string | null;
+  appVersion?: string;
 }
 
 @Injectable()
@@ -194,6 +195,8 @@ export class RelayDevicesService {
       credentialHash: credential.hash,
       credentialPrefix: credential.prefix,
       hubId,
+      appVersion: dto.appVersion ?? null,
+      tokenKind: 'apns',
       status: 'active',
       createdIpHash: await this.hashIp(clientIp),
     });
@@ -223,8 +226,14 @@ export class RelayDevicesService {
     patch: RelayTokenPatch,
     ctx: RelayRequestContext,
   ): Promise<{ status: string }> {
-    if (patch.apnsToken === undefined && patch.voipToken === undefined) {
-      throw new BadRequestException('apnsToken or voipToken is required');
+    if (
+      patch.apnsToken === undefined &&
+      patch.voipToken === undefined &&
+      patch.appVersion === undefined
+    ) {
+      throw new BadRequestException(
+        'apnsToken, voipToken or appVersion is required',
+      );
     }
     const device = await this.requireDevice(id);
     this.refuseRevoked(device);
@@ -245,6 +254,9 @@ export class RelayDevicesService {
       if ((device.voipToken ?? null) !== patch.voipToken) {
         changed.push('voipToken');
       }
+    }
+    if (patch.appVersion !== undefined) {
+      update.appVersion = patch.appVersion;
     }
     await this.devices.update(device.id, update);
     if (changed.length > 0 || reactivated) {

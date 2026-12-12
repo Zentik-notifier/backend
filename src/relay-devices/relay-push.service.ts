@@ -45,6 +45,22 @@ export function isApnsTokenGone(result: SendResult): boolean {
   return false;
 }
 
+/** The first APNs reason code in a failed result, if APNs gave one. */
+export function apnsFailureReason(result: SendResult): string | null {
+  for (const entry of result.results ?? []) {
+    const failed = (entry.result?.failed ?? []) as Array<{
+      response?: { reason?: string };
+    }>;
+    for (const f of failed) {
+      if (f.response?.reason) return f.response.reason;
+    }
+  }
+  return null;
+}
+
+const FAILURE_REASON_MAX = 64;
+const RATE_LIMITED_REASON = 'rate-limited';
+
 @Injectable()
 export class RelayPushService {
   private readonly logger = new Logger(RelayPushService.name);
@@ -110,6 +126,7 @@ export class RelayPushService {
 
     const decision = await this.limits.consume(device, hub);
     if (!decision.allowed) {
+      await this.recordFailure(device, RATE_LIMITED_REASON);
       throw new HttpException(
         {
           status: 'rate-limited',
@@ -145,7 +162,10 @@ export class RelayPushService {
       return { status: 'sent' };
     }
 
+    const reason = apnsFailureReason(result) ?? result.error ?? 'unknown';
+
     if (isApnsTokenGone(result)) {
+      await this.recordFailure(device, reason);
       if (voip) {
         // Only the PushKit token died; the alert token may still be good.
         await this.devices.update(device.id, { voipToken: null });
@@ -163,6 +183,8 @@ export class RelayPushService {
 
     await this.devices.update(device.id, {
       failedCount: device.failedCount + 1,
+      lastFailureAt: new Date(),
+      lastFailureReason: reason.slice(0, FAILURE_REASON_MAX),
     });
     this.logger.warn(
       `relay push failed for device ${device.id}: ${result.error ?? 'unknown'}`,
@@ -171,5 +193,16 @@ export class RelayPushService {
       { status: 'failed', reason: result.error ?? 'APNs send failed' },
       HttpStatus.BAD_GATEWAY,
     );
+  }
+
+  /** Failure history only; a success never clears it. */
+  private async recordFailure(
+    device: RelayDevice,
+    reason: string,
+  ): Promise<void> {
+    await this.devices.update(device.id, {
+      lastFailureAt: new Date(),
+      lastFailureReason: reason.slice(0, FAILURE_REASON_MAX),
+    });
   }
 }

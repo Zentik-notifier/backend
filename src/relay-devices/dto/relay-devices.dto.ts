@@ -8,10 +8,15 @@ import {
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
-import { RELAY_PUSH_TYPES, RelayPushType } from '../relay-devices.constants';
+import {
+  RELAY_APP_VERSION_MAX,
+  RELAY_PUSH_TYPES,
+  RelayPushType,
+} from '../relay-devices.constants';
 
 const APP_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9.-]{2,150}$/;
 const APNS_TOKEN_PATTERN = /^[0-9a-fA-F]{32,512}$/;
@@ -50,6 +55,15 @@ export class RegisterRelayDeviceDto {
   @IsString()
   @Matches(HUB_ID_PATTERN)
   hubId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Client app version; informational, not part of any signature',
+    maxLength: RELAY_APP_VERSION_MAX,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(RELAY_APP_VERSION_MAX)
+  appVersion?: string;
 }
 
 export class UpdateRelayDeviceDto {
@@ -67,6 +81,15 @@ export class UpdateRelayDeviceDto {
   @IsString()
   @Matches(APNS_TOKEN_PATTERN)
   voipToken?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Client app version; informational, not part of any signature',
+    maxLength: RELAY_APP_VERSION_MAX,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(RELAY_APP_VERSION_MAX)
+  appVersion?: string;
 }
 
 export class RelayPushDto {

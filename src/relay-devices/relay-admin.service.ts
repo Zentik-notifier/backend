@@ -2,10 +2,15 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Repository } from 'typeorm';
 import { RelayLimitsDto, UpdateRelayHubDto } from './dto/relay-devices.dto';
-import { RelayDeviceStatus } from './relay-devices.constants';
+import { RelayDeviceStatus, RelayTokenKind } from './relay-devices.constants';
 import { RelayDevice } from './relay-device.entity';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayHub } from './relay-hub.entity';
+import {
+  RelayLimitSources,
+  RelayLimits,
+  RelayLimitsService,
+} from './relay-limits.service';
 
 /** Admin view of a relay device: counters and the credential prefix only. */
 export interface RelayDeviceAdminView {
@@ -23,11 +28,23 @@ export interface RelayDeviceAdminView {
   pushCountDay: number;
   pushCountMonth: number;
   failedCount: number;
+  lastFailureAt: Date | null;
+  lastFailureReason: string | null;
+  appVersion: string | null;
+  tokenKind: RelayTokenKind;
+  /** Server-resolved caps (0 = unlimited); `source` is per field. */
+  effectiveLimits: RelayEffectiveLimits;
+  /** ISO time until which the limiter refuses this device, else null. */
+  throttledUntil: string | null;
   limitBurst: number | null;
   limitDaily: number | null;
   limitMonthly: number | null;
   revokedAt: Date | null;
   revokedReason: string | null;
+}
+
+export interface RelayEffectiveLimits extends RelayLimits {
+  source: RelayLimitSources;
 }
 
 export interface RelayDeviceListQuery {
@@ -58,7 +75,11 @@ export interface RelayHubAdminView {
 
 const MAX_PAGE_SIZE = 200;
 
-function toView(device: RelayDevice): RelayDeviceAdminView {
+function toView(
+  device: RelayDevice,
+  effectiveLimits: RelayEffectiveLimits,
+  throttledUntil: Date | null,
+): RelayDeviceAdminView {
   return {
     id: device.id,
     platform: device.platform,
@@ -74,6 +95,12 @@ function toView(device: RelayDevice): RelayDeviceAdminView {
     pushCountDay: device.pushCountDay,
     pushCountMonth: device.pushCountMonth,
     failedCount: device.failedCount,
+    lastFailureAt: device.lastFailureAt,
+    lastFailureReason: device.lastFailureReason,
+    appVersion: device.appVersion,
+    tokenKind: device.tokenKind,
+    effectiveLimits,
+    throttledUntil: throttledUntil ? throttledUntil.toISOString() : null,
     limitBurst: device.limitBurst,
     limitDaily: device.limitDaily,
     limitMonthly: device.limitMonthly,
@@ -98,6 +125,7 @@ export class RelayAdminService {
     @InjectRepository(RelayHub)
     private readonly hubs: Repository<RelayHub>,
     private readonly relay: RelayDevicesService,
+    private readonly limits: RelayLimitsService,
   ) {}
 
   async list(query: RelayDeviceListQuery): Promise<RelayDeviceListResult> {
@@ -113,7 +141,19 @@ export class RelayAdminService {
       skip: (page - 1) * limit,
       take: limit,
     });
-    return { items: items.map(toView), total, page, limit };
+    const policies = new Map(
+      (await this.hubs.find()).map((hub) => [hub.hubId, hub]),
+    );
+    const views = await Promise.all(
+      items.map((d) =>
+        this.view(d, d.hubId ? (policies.get(d.hubId) ?? null) : null),
+      ),
+    );
+    return { items: views, total, page, limit };
+  }
+
+  async getDevice(id: string): Promise<RelayDeviceAdminView> {
+    return this.viewOf(await this.requireDevice(id));
   }
 
   async setDeviceLimits(
@@ -122,7 +162,7 @@ export class RelayAdminService {
   ): Promise<RelayDeviceAdminView> {
     const device = await this.requireDevice(id);
     await this.devices.update(id, limitPatch(dto));
-    return toView({ ...device, ...limitPatch(dto) });
+    return this.viewOf({ ...device, ...limitPatch(dto) });
   }
 
   async revokeDevice(id: string): Promise<RelayDeviceAdminView> {
@@ -130,7 +170,7 @@ export class RelayAdminService {
     if (device.status !== 'revoked') {
       await this.relay.markRevoked(device, 'admin');
     }
-    return toView(await this.requireDevice(id));
+    return this.viewOf(await this.requireDevice(id));
   }
 
   async listHubs(): Promise<RelayHubAdminView[]> {
@@ -209,6 +249,28 @@ export class RelayAdminService {
       deviceCount: counts.total,
       activeDeviceCount: counts.active,
     };
+  }
+
+  private async viewOf(device: RelayDevice): Promise<RelayDeviceAdminView> {
+    const hub = device.hubId
+      ? await this.hubs.findOne({ where: { hubId: device.hubId } })
+      : null;
+    return this.view(device, hub);
+  }
+
+  private async view(
+    device: RelayDevice,
+    hub: RelayHub | null,
+  ): Promise<RelayDeviceAdminView> {
+    const [resolved, until] = await Promise.all([
+      this.limits.resolveLimitsWithSource(device, hub),
+      this.limits.throttledUntil(device, hub),
+    ]);
+    return toView(
+      device,
+      { ...resolved.limits, source: resolved.source },
+      until,
+    );
   }
 
   private async requireDevice(id: string): Promise<RelayDevice> {

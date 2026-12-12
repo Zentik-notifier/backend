@@ -49,6 +49,12 @@ export class RelayAdminController {
     return this.admin.listHubs();
   }
 
+  @Get(':id')
+  @ApiOperation({ summary: 'One relay device, with effective limits' })
+  one(@Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.getDevice(id);
+  }
+
   @Put('hubs/:hubId')
   @ApiOperation({ summary: 'Block, unblock or limit a whole hub' })
   setHub(@Param('hubId') hubId: string, @Body() dto: UpdateRelayHubDto) {

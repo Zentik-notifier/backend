@@ -14,6 +14,20 @@ export interface RelayLimits {
   monthly: number;
 }
 
+export type RelayLimitSource = 'device' | 'hub' | 'global';
+
+/** Where each effective cap comes from; precedence is per field. */
+export interface RelayLimitSources {
+  burst: RelayLimitSource;
+  daily: RelayLimitSource;
+  monthly: RelayLimitSource;
+}
+
+export interface RelayLimitsResolution {
+  limits: RelayLimits;
+  source: RelayLimitSources;
+}
+
 export type RelayLimitScope = 'burst' | 'daily' | 'monthly';
 
 export type RelayLimitDecision =
@@ -64,6 +78,14 @@ export class RelayLimitsService {
     device: RelayDevice,
     hub: RelayHub | null,
   ): Promise<RelayLimits> {
+    return (await this.resolveLimitsWithSource(device, hub)).limits;
+  }
+
+  /** The one precedence implementation; `resolveLimits` is a view of it. */
+  async resolveLimitsWithSource(
+    device: RelayDevice,
+    hub: RelayHub | null,
+  ): Promise<RelayLimitsResolution> {
     const [burst, daily, monthly] = await Promise.all([
       this.settings.getNumberValue(ServerSettingType.RateLimitRelayBurst, 30),
       this.settings.getNumberValue(ServerSettingType.RateLimitRelayDaily, 1000),
@@ -72,11 +94,69 @@ export class RelayLimitsService {
         20000,
       ),
     ]);
-    return {
-      burst: device.limitBurst ?? hub?.limitBurst ?? burst ?? 0,
-      daily: device.limitDaily ?? hub?.limitDaily ?? daily ?? 0,
-      monthly: device.limitMonthly ?? hub?.limitMonthly ?? monthly ?? 0,
+    const pick = (
+      own: number | null,
+      hubValue: number | null | undefined,
+      global: number | null,
+    ): { value: number; source: RelayLimitSource } => {
+      if (own !== null && own !== undefined) {
+        return { value: own, source: 'device' };
+      }
+      if (hubValue !== null && hubValue !== undefined) {
+        return { value: hubValue, source: 'hub' };
+      }
+      return { value: global ?? 0, source: 'global' };
     };
+    const b = pick(device.limitBurst, hub?.limitBurst, burst);
+    const d = pick(device.limitDaily, hub?.limitDaily, daily);
+    const m = pick(device.limitMonthly, hub?.limitMonthly, monthly);
+    return {
+      limits: { burst: b.value, daily: d.value, monthly: m.value },
+      source: { burst: b.source, daily: d.source, monthly: m.source },
+    };
+  }
+
+  /**
+   * When the limiter currently refuses this device (the latest reset among the
+   * caps already reached), else null. Read-only: counts nothing.
+   */
+  async throttledUntil(
+    device: RelayDevice,
+    hub: RelayHub | null,
+    now: Date = new Date(),
+  ): Promise<Date | null> {
+    const limits = await this.resolveLimits(device, hub);
+    const resets: Date[] = [];
+
+    const windowStart = now.getTime() - RELAY_BURST_WINDOW_MS;
+    const recent = (this.recent.get(device.id) ?? []).filter(
+      (t) => t > windowStart,
+    );
+    if (limits.burst > 0 && recent.length >= limits.burst) {
+      resets.push(new Date(recent[0] + RELAY_BURST_WINDOW_MS));
+    }
+    const dayStart = startOfUtcDay(now);
+    if (
+      limits.daily > 0 &&
+      device.pushDayStart &&
+      device.pushDayStart >= dayStart &&
+      device.pushCountDay >= limits.daily
+    ) {
+      resets.push(new Date(dayStart.getTime() + 24 * 60 * 60 * 1000));
+    }
+    const monthStart = startOfUtcMonth(now);
+    if (
+      limits.monthly > 0 &&
+      device.pushMonthStart &&
+      device.pushMonthStart >= monthStart &&
+      device.pushCountMonth >= limits.monthly
+    ) {
+      resets.push(
+        new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)),
+      );
+    }
+    if (resets.length === 0) return null;
+    return new Date(Math.max(...resets.map((d) => d.getTime())));
   }
 
   /**

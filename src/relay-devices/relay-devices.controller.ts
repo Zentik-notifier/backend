@@ -94,7 +94,11 @@ export class RelayDevicesController {
   ) {
     return this.relay.updateToken(
       id,
-      { apnsToken: dto.apnsToken, voipToken: dto.voipToken },
+      {
+        apnsToken: dto.apnsToken,
+        voipToken: dto.voipToken,
+        appVersion: dto.appVersion,
+      },
       contextOf(req, headers),
     );
   }

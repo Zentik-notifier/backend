@@ -127,4 +127,73 @@ describe('RelayLimitsService', () => {
       lastPushAt: NOW,
     });
   });
+
+  it('reports per field where each effective limit comes from', async () => {
+    const { service } = build({
+      RateLimitRelayBurst: 30,
+      RateLimitRelayDaily: 1000,
+      RateLimitRelayMonthly: 20000,
+    });
+    const hub = {
+      hubId: 'h',
+      limitDaily: 50,
+      limitBurst: null,
+      limitMonthly: null,
+    } as RelayHub;
+    const device = makeDevice({ limitBurst: 0 });
+    expect(await service.resolveLimitsWithSource(device, hub)).toEqual({
+      limits: { burst: 0, daily: 50, monthly: 20000 },
+      source: { burst: 'device', daily: 'hub', monthly: 'global' },
+    });
+    const resolved = await service.resolveLimits(device, hub);
+    expect(resolved).toEqual({ burst: 0, daily: 50, monthly: 20000 });
+  });
+
+  it('throttledUntil is null while allowed and the cap reset when refused', async () => {
+    const { devices, service } = build({
+      RateLimitRelayDaily: 3,
+      RateLimitRelayBurst: 0,
+    });
+    const ok = await devices.save(makeDevice({ id: 'a' }));
+    expect(await service.throttledUntil(ok, null, NOW)).toBeNull();
+    const capped = makeDevice({
+      id: 'b',
+      pushCountDay: 3,
+      pushDayStart: new Date('2026-12-08T00:00:00Z'),
+    });
+    expect(await service.throttledUntil(capped, null, NOW)).toEqual(
+      new Date('2026-12-09T00:00:00Z'),
+    );
+    // a counter from yesterday is not a cap hit today
+    const stale = makeDevice({
+      id: 'c',
+      pushCountDay: 3,
+      pushDayStart: new Date('2026-12-07T00:00:00Z'),
+    });
+    expect(await service.throttledUntil(stale, null, NOW)).toBeNull();
+    // and it did not consume anything
+    expect(devices.rows.find((r) => r.id === 'a')!.pushCount).toBe(0);
+  });
+
+  it('throttledUntil honours the burst window and the monthly cap (latest wins)', async () => {
+    const { devices, service } = build({
+      RateLimitRelayBurst: 1,
+      RateLimitRelayMonthly: 5,
+    });
+    const device = await devices.save(
+      makeDevice({
+        pushCountMonth: 5,
+        pushMonthStart: new Date('2026-12-01T00:00:00Z'),
+      }),
+    );
+    // burst only
+    const other = await devices.save(makeDevice({ id: 'z' }));
+    await service.consume(other, null, NOW);
+    expect(await service.throttledUntil(other, null, NOW)).toEqual(
+      new Date(NOW.getTime() + 60_000),
+    );
+    expect(await service.throttledUntil(device, null, NOW)).toEqual(
+      new Date('2027-01-01T00:00:00Z'),
+    );
+  });
 });

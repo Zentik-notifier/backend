@@ -49,3 +49,9 @@ export type RelayRevokeSource =
   | 'admin'
   | 'admin-hub-block'
   | 'apns-gone';
+
+export const RELAY_TOKEN_KINDS = ['apns', 'fcm'] as const;
+export type RelayTokenKind = (typeof RELAY_TOKEN_KINDS)[number];
+
+/** Longest client app version string stored. */
+export const RELAY_APP_VERSION_MAX = 60;

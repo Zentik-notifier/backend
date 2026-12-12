@@ -5,7 +5,7 @@ import {
   Index,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { RelayDeviceStatus } from './relay-devices.constants';
+import { RelayDeviceStatus, RelayTokenKind } from './relay-devices.constants';
 
 /**
  * A phone registered at the relay through App Attest. The send credential is
@@ -88,6 +88,22 @@ export class RelayDevice {
 
   @Column({ type: 'integer', default: 0 })
   failedCount: number;
+
+  /** Last failed or refused push; kept across later successes (history). */
+  @Column({ type: 'timestamptz', nullable: true })
+  lastFailureAt: Date | null;
+
+  /** APNs reason code (BadDeviceToken, ...) or `rate-limited`. */
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  lastFailureReason: string | null;
+
+  /** Client app version as reported by the app; informational, unsigned. */
+  @Column({ type: 'varchar', length: 60, nullable: true })
+  appVersion: string | null;
+
+  /** Which push service `apnsToken` belongs to; only `apns` sends today. */
+  @Column({ type: 'varchar', length: 8, default: 'apns' })
+  tokenKind: RelayTokenKind;
 
   /** Per-device overrides of the RateLimitRelay* settings; null = inherit. */
   @Column({ type: 'integer', nullable: true })

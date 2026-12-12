@@ -3,6 +3,7 @@ import { RelayAdminService } from './relay-admin.service';
 import { FakeRepo, makeDevice } from './relay-test-utils';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
+import { RelayLimitsService } from './relay-limits.service';
 
 async function build() {
   const devices = new FakeRepo<RelayDevice>();
@@ -16,9 +17,21 @@ async function build() {
       devices.rows.find((r) => r.id === d.id)!.status = 'revoked';
     }),
   };
+  (hubs as any).find = async () => hubs.rows;
+  const limits = new RelayLimitsService(
+    devices as any,
+    {
+      getNumberValue: async (t: string, d?: number) => d ?? null,
+    } as any,
+  );
   const device = await devices.save(makeDevice());
   return {
-    service: new RelayAdminService(devices as any, hubs as any, relay as any),
+    service: new RelayAdminService(
+      devices as any,
+      hubs as any,
+      relay as any,
+      limits,
+    ),
     devices,
     hubs,
     relay,
@@ -93,5 +106,63 @@ describe('RelayAdminService', () => {
       deviceCount: 1,
       activeDeviceCount: 1,
     });
+  });
+
+  it('returns the enriched shape from list and from getDevice', async () => {
+    const { service, devices, hubs } = await build();
+    await hubs.save({
+      hubId: 'hub-0000001',
+      blocked: false,
+      limitBurst: null,
+      limitDaily: 50,
+      limitMonthly: null,
+      note: null,
+    } as RelayHub);
+    Object.assign(devices.rows[0], {
+      appVersion: '1.4.2',
+      tokenKind: 'apns',
+      limitBurst: 5,
+      lastFailureAt: new Date('2026-12-02T00:00:00Z'),
+      lastFailureReason: 'TooManyRequests',
+    });
+    const expected = {
+      appVersion: '1.4.2',
+      tokenKind: 'apns',
+      lastFailureAt: new Date('2026-12-02T00:00:00Z'),
+      lastFailureReason: 'TooManyRequests',
+      effectiveLimits: {
+        burst: 5,
+        daily: 50,
+        monthly: 20000,
+        source: { burst: 'device', daily: 'hub', monthly: 'global' },
+      },
+      throttledUntil: null,
+    };
+    const view = await service.getDevice(devices.rows[0].id);
+    expect(view).toMatchObject(expected);
+    const { items } = await service.list({});
+    expect(items[0]).toMatchObject(expected);
+  });
+
+  it('reports throttledUntil as ISO when the limiter refuses the device', async () => {
+    const { service, devices } = await build();
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    Object.assign(devices.rows[0], {
+      limitDaily: 2,
+      pushCountDay: 2,
+      pushDayStart: today,
+    });
+    const view = await service.getDevice(devices.rows[0].id);
+    expect(view.throttledUntil).toBe(
+      new Date(today.getTime() + 86_400_000).toISOString(),
+    );
+  });
+
+  it('getDevice 404s for an unknown device', async () => {
+    const { service } = await build();
+    await expect(
+      service.getDevice('22222222-2222-4222-8222-222222222222'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

@@ -100,6 +100,23 @@ describe('RelayDevicesService.register', () => {
     expect(row.hubId).toBe('hub-0000001');
   });
 
+  it('stores appVersion and defaults tokenKind to apns; the signed canonical is unchanged', async () => {
+    const { service, devices, verifier } = build();
+    await service.register(registerDto({ appVersion: '1.4.2 (87)' }), 'ip');
+    expect(devices.rows[0].appVersion).toBe('1.4.2 (87)');
+    expect(devices.rows[0].tokenKind).toBe('apns');
+    // appVersion is NOT signed: an old app's signature still verifies
+    expect(verifier.verifyAttestation.mock.calls[0][0].challenge).toBe(
+      `v1|register|${CHALLENGE}|app.dominevo.viewer|hub-0000001|${TOKEN}`,
+    );
+  });
+
+  it('registers without appVersion (older apps)', async () => {
+    const { service, devices } = build();
+    await service.register(registerDto(), 'ip');
+    expect(devices.rows[0].appVersion).toBeNull();
+  });
+
   it('refuses a wrong attestation and stores nothing', async () => {
     const { service, devices, verifier, events } = build();
     verifier.verifyAttestation.mockRejectedValueOnce(new Error('bad nonce'));
@@ -247,6 +264,15 @@ describe('RelayDevicesService assertions and revoke', () => {
       ctx({ challenge: 'B'.repeat(43) }),
     );
     expect(devices.rows[0].voipToken).toBeNull();
+    expect(devices.rows[0].apnsToken).toBe(device.apnsToken);
+  });
+
+  it('PATCH can carry just the appVersion', async () => {
+    const { service, devices, verifier } = build();
+    const device = await devices.save(makeDevice());
+    await service.updateToken(device.id, { appVersion: '2.0.0' }, ctx());
+    expect(verifier.verifyAssertion).toHaveBeenCalled();
+    expect(devices.rows[0].appVersion).toBe('2.0.0');
     expect(devices.rows[0].apnsToken).toBe(device.apnsToken);
   });
 

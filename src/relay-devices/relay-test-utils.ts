@@ -79,6 +79,10 @@ export class FakeRepo<T extends Row> {
     return [[{ id }], 1];
   }
 
+  async find(): Promise<T[]> {
+    return this.rows;
+  }
+
   async count(opts: { where: Row }): Promise<number> {
     return this.rows.filter((r) => this.matches(r, opts.where)).length;
   }
@@ -109,6 +113,10 @@ export function makeDevice(over: Partial<RelayDevice> = {}): RelayDevice {
     pushCountMonth: 0,
     pushMonthStart: null,
     failedCount: 0,
+    lastFailureAt: null,
+    lastFailureReason: null,
+    appVersion: null,
+    tokenKind: 'apns',
     limitBurst: null,
     limitDaily: null,
     limitMonthly: null,

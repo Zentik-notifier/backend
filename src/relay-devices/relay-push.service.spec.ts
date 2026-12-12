@@ -186,6 +186,41 @@ describe('RelayPushService', () => {
     expect(relay.markGone).not.toHaveBeenCalled();
     expect(devices.rows[0].failedCount).toBe(1);
     expect(devices.rows[0].status).toBe('active');
+    expect(devices.rows[0].lastFailureReason).toBe('InternalServerError');
+    expect(devices.rows[0].lastFailureAt).toBeInstanceOf(Date);
+  });
+
+  it('records the APNs reason when the token is gone', async () => {
+    const { service, devices } = await build({
+      send: apnsFailure(400, 'BadDeviceToken'),
+    });
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toMatchObject({ status: 410 });
+    expect(devices.rows[0].lastFailureReason).toBe('BadDeviceToken');
+    expect(devices.rows[0].lastFailureAt).toBeInstanceOf(Date);
+  });
+
+  it('records rate-limited when our own limiter refuses', async () => {
+    const { service, devices } = await build({
+      limit: { allowed: false, scope: 'daily', retryAfter: 5 },
+    });
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toMatchObject({ status: 429 });
+    expect(devices.rows[0].lastFailureReason).toBe('rate-limited');
+    expect(devices.rows[0].lastFailureAt).toBeInstanceOf(Date);
+    expect(devices.rows[0].failedCount).toBe(0);
+  });
+
+  it('a later success keeps the failure history', async () => {
+    const at = new Date('2026-12-01T00:00:00Z');
+    const { service, devices } = await build({
+      device: { lastFailureAt: at, lastFailureReason: 'TooManyRequests' },
+    });
+    await service.push(CREDENTIAL, { payload: payload() });
+    expect(devices.rows[0].lastFailureAt).toEqual(at);
+    expect(devices.rows[0].lastFailureReason).toBe('TooManyRequests');
   });
 
   it('there is no idle garbage collection: an old device with no activity still sends', async () => {
