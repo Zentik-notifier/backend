@@ -79,7 +79,7 @@ export class FakeRepo<T extends Row> {
     return [[{ id }], 1];
   }
 
-  async find(): Promise<T[]> {
+  async find(_opts?: { where?: Row }): Promise<T[]> {
     return this.rows;
   }
 

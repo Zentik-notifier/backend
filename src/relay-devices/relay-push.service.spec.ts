@@ -213,6 +213,30 @@ describe('RelayPushService', () => {
     expect(devices.rows[0].failedCount).toBe(0);
   });
 
+  it('writes rate-limited history at most once a minute per device', async () => {
+    const { service, devices } = await build({
+      limit: { allowed: false, scope: 'daily', retryAfter: 5 },
+    });
+    const update = jest.spyOn(devices, 'update');
+    for (let i = 0; i < 5; i++) {
+      await expect(
+        service.push(CREDENTIAL, { payload: payload() }),
+      ).rejects.toMatchObject({ status: 429 });
+    }
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failing history write still answers 429', async () => {
+    const { service, devices } = await build({
+      limit: { allowed: false, scope: 'daily', retryAfter: 5 },
+    });
+    jest.spyOn(devices, 'update').mockRejectedValue(new Error('db down'));
+    await expect(
+      service.push(CREDENTIAL, { payload: payload() }),
+    ).rejects.toMatchObject({ status: 429 });
+    await new Promise((r) => setImmediate(r));
+  });
+
   it('a later success keeps the failure history', async () => {
     const at = new Date('2026-12-01T00:00:00Z');
     const { service, devices } = await build({

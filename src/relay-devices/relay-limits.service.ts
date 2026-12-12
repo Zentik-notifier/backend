@@ -14,6 +14,13 @@ export interface RelayLimits {
   monthly: number;
 }
 
+/** Server-setting caps before any override; null = setting unreadable. */
+export interface GlobalRelayLimits {
+  burst: number | null;
+  daily: number | null;
+  monthly: number | null;
+}
+
 export type RelayLimitSource = 'device' | 'hub' | 'global';
 
 /** Where each effective cap comes from; precedence is per field. */
@@ -85,15 +92,9 @@ export class RelayLimitsService {
   async resolveLimitsWithSource(
     device: RelayDevice,
     hub: RelayHub | null,
+    globals?: GlobalRelayLimits,
   ): Promise<RelayLimitsResolution> {
-    const [burst, daily, monthly] = await Promise.all([
-      this.settings.getNumberValue(ServerSettingType.RateLimitRelayBurst, 30),
-      this.settings.getNumberValue(ServerSettingType.RateLimitRelayDaily, 1000),
-      this.settings.getNumberValue(
-        ServerSettingType.RateLimitRelayMonthly,
-        20000,
-      ),
-    ]);
+    const { burst, daily, monthly } = globals ?? (await this.globalLimits());
     const pick = (
       own: number | null,
       hubValue: number | null | undefined,
@@ -116,16 +117,28 @@ export class RelayLimitsService {
     };
   }
 
+  /** The RateLimitRelay* server settings; read once, pass to many devices. */
+  async globalLimits(): Promise<GlobalRelayLimits> {
+    const [burst, daily, monthly] = await Promise.all([
+      this.settings.getNumberValue(ServerSettingType.RateLimitRelayBurst, 30),
+      this.settings.getNumberValue(ServerSettingType.RateLimitRelayDaily, 1000),
+      this.settings.getNumberValue(
+        ServerSettingType.RateLimitRelayMonthly,
+        20000,
+      ),
+    ]);
+    return { burst, daily, monthly };
+  }
+
   /**
    * When the limiter currently refuses this device (the latest reset among the
    * caps already reached), else null. Read-only: counts nothing.
    */
-  async throttledUntil(
+  throttledUntil(
     device: RelayDevice,
-    hub: RelayHub | null,
+    limits: RelayLimits,
     now: Date = new Date(),
-  ): Promise<Date | null> {
-    const limits = await this.resolveLimits(device, hub);
+  ): Date | null {
     const resets: Date[] = [];
 
     const windowStart = now.getTime() - RELAY_BURST_WINDOW_MS;

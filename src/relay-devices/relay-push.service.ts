@@ -45,14 +45,22 @@ export function isApnsTokenGone(result: SendResult): boolean {
   return false;
 }
 
+function reasonOf(failure: unknown): string | null {
+  if (typeof failure !== 'object' || failure === null) return null;
+  const response: unknown = (failure as { response?: unknown }).response;
+  if (typeof response !== 'object' || response === null) return null;
+  const reason: unknown = (response as { reason?: unknown }).reason;
+  return typeof reason === 'string' && reason ? reason : null;
+}
+
 /** The first APNs reason code in a failed result, if APNs gave one. */
 export function apnsFailureReason(result: SendResult): string | null {
   for (const entry of result.results ?? []) {
-    const failed = (entry.result?.failed ?? []) as Array<{
-      response?: { reason?: string };
-    }>;
+    const failed: unknown = entry.result?.failed;
+    if (!Array.isArray(failed)) continue;
     for (const f of failed) {
-      if (f.response?.reason) return f.response.reason;
+      const reason = reasonOf(f);
+      if (reason) return reason;
     }
   }
   return null;
@@ -60,10 +68,13 @@ export function apnsFailureReason(result: SendResult): string | null {
 
 const FAILURE_REASON_MAX = 64;
 const RATE_LIMITED_REASON = 'rate-limited';
+const RATE_LIMITED_WRITE_INTERVAL_MS = 60_000;
 
 @Injectable()
 export class RelayPushService {
   private readonly logger = new Logger(RelayPushService.name);
+  /** Last `rate-limited` history write per device (hot-path throttle). */
+  private readonly rateLimitedWrittenAt = new Map<string, number>();
 
   constructor(
     @InjectRepository(RelayDevice)
@@ -126,7 +137,7 @@ export class RelayPushService {
 
     const decision = await this.limits.consume(device, hub);
     if (!decision.allowed) {
-      await this.recordFailure(device, RATE_LIMITED_REASON);
+      this.recordRateLimited(device);
       throw new HttpException(
         {
           status: 'rate-limited',
@@ -193,6 +204,27 @@ export class RelayPushService {
       { status: 'failed', reason: result.error ?? 'APNs send failed' },
       HttpStatus.BAD_GATEWAY,
     );
+  }
+
+  /**
+   * Fire-and-forget history write, at most one per device per minute: a
+   * client retrying in a loop must not hammer the row, and a failed write
+   * must never change the 429 answer.
+   */
+  private recordRateLimited(device: RelayDevice): void {
+    const now = Date.now();
+    const last = this.rateLimitedWrittenAt.get(device.id);
+    if (last !== undefined && now - last < RATE_LIMITED_WRITE_INTERVAL_MS) {
+      return;
+    }
+    this.rateLimitedWrittenAt.set(device.id, now);
+    this.recordFailure(device, RATE_LIMITED_REASON).catch((error: unknown) => {
+      this.logger.warn(
+        `relay failure history write failed for device ${device.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    });
   }
 
   /** Failure history only; a success never clears it. */

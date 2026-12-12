@@ -159,6 +159,21 @@ describe('RelayAdminService', () => {
     );
   });
 
+  it('list reads the global settings once and only the page hubs', async () => {
+    const { service, devices, hubs } = await build();
+    await devices.save(makeDevice({ id: 'b', hubId: 'hub-0000002' }));
+    await devices.save(makeDevice({ id: 'c', hubId: 'hub-0000002' }));
+    const reads = jest.spyOn(
+      (service as any).limits.settings,
+      'getNumberValue',
+    );
+    const find = jest.spyOn(hubs, 'find');
+    await service.list({});
+    expect(reads).toHaveBeenCalledTimes(3);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(find.mock.calls[0][0])).toContain('hub-0000002');
+  });
+
   it('getDevice 404s for an unknown device', async () => {
     const { service } = await build();
     await expect(

@@ -1,12 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { FindOptionsWhere, In, Repository } from 'typeorm';
 import { RelayLimitsDto, UpdateRelayHubDto } from './dto/relay-devices.dto';
 import { RelayDeviceStatus, RelayTokenKind } from './relay-devices.constants';
 import { RelayDevice } from './relay-device.entity';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayHub } from './relay-hub.entity';
 import {
+  GlobalRelayLimits,
   RelayLimitSources,
   RelayLimits,
   RelayLimitsService,
@@ -141,12 +142,19 @@ export class RelayAdminService {
       skip: (page - 1) * limit,
       take: limit,
     });
+    const hubIds = [
+      ...new Set(items.flatMap((d) => (d.hubId ? [d.hubId] : []))),
+    ];
     const policies = new Map(
-      (await this.hubs.find()).map((hub) => [hub.hubId, hub]),
+      (hubIds.length > 0
+        ? await this.hubs.find({ where: { hubId: In(hubIds) } })
+        : []
+      ).map((hub) => [hub.hubId, hub]),
     );
+    const globals = await this.limits.globalLimits();
     const views = await Promise.all(
       items.map((d) =>
-        this.view(d, d.hubId ? (policies.get(d.hubId) ?? null) : null),
+        this.view(d, d.hubId ? (policies.get(d.hubId) ?? null) : null, globals),
       ),
     );
     return { items: views, total, page, limit };
@@ -261,15 +269,17 @@ export class RelayAdminService {
   private async view(
     device: RelayDevice,
     hub: RelayHub | null,
+    globals?: GlobalRelayLimits,
   ): Promise<RelayDeviceAdminView> {
-    const [resolved, until] = await Promise.all([
-      this.limits.resolveLimitsWithSource(device, hub),
-      this.limits.throttledUntil(device, hub),
-    ]);
+    const resolved = await this.limits.resolveLimitsWithSource(
+      device,
+      hub,
+      globals,
+    );
     return toView(
       device,
       { ...resolved.limits, source: resolved.source },
-      until,
+      this.limits.throttledUntil(device, resolved.limits),
     );
   }
 

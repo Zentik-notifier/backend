@@ -155,22 +155,34 @@ describe('RelayLimitsService', () => {
       RateLimitRelayBurst: 0,
     });
     const ok = await devices.save(makeDevice({ id: 'a' }));
-    expect(await service.throttledUntil(ok, null, NOW)).toBeNull();
+    expect(
+      service.throttledUntil(ok, await service.resolveLimits(ok, null), NOW),
+    ).toBeNull();
     const capped = makeDevice({
       id: 'b',
       pushCountDay: 3,
       pushDayStart: new Date('2026-12-08T00:00:00Z'),
     });
-    expect(await service.throttledUntil(capped, null, NOW)).toEqual(
-      new Date('2026-12-09T00:00:00Z'),
-    );
+    expect(
+      service.throttledUntil(
+        capped,
+        await service.resolveLimits(capped, null),
+        NOW,
+      ),
+    ).toEqual(new Date('2026-12-09T00:00:00Z'));
     // a counter from yesterday is not a cap hit today
     const stale = makeDevice({
       id: 'c',
       pushCountDay: 3,
       pushDayStart: new Date('2026-12-07T00:00:00Z'),
     });
-    expect(await service.throttledUntil(stale, null, NOW)).toBeNull();
+    expect(
+      service.throttledUntil(
+        stale,
+        await service.resolveLimits(stale, null),
+        NOW,
+      ),
+    ).toBeNull();
     // and it did not consume anything
     expect(devices.rows.find((r) => r.id === 'a')!.pushCount).toBe(0);
   });
@@ -189,11 +201,19 @@ describe('RelayLimitsService', () => {
     // burst only
     const other = await devices.save(makeDevice({ id: 'z' }));
     await service.consume(other, null, NOW);
-    expect(await service.throttledUntil(other, null, NOW)).toEqual(
-      new Date(NOW.getTime() + 60_000),
-    );
-    expect(await service.throttledUntil(device, null, NOW)).toEqual(
-      new Date('2027-01-01T00:00:00Z'),
-    );
+    expect(
+      service.throttledUntil(
+        other,
+        await service.resolveLimits(other, null),
+        NOW,
+      ),
+    ).toEqual(new Date(NOW.getTime() + 60_000));
+    expect(
+      service.throttledUntil(
+        device,
+        await service.resolveLimits(device, null),
+        NOW,
+      ),
+    ).toEqual(new Date('2027-01-01T00:00:00Z'));
   });
 });
