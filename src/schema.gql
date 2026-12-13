@@ -942,6 +942,17 @@ type NotificationPostpone {
   userId: String!
 }
 
+type NotificationServiceInfo {
+  devicePlatform: DevicePlatform!
+  service: NotificationServiceType!
+}
+
+"""Type of notification service (Push or Local)"""
+enum NotificationServiceType {
+  LOCAL
+  PUSH
+}
+
 type NotificationsPage {
   hasMore: Boolean!
   items: [Notification!]!
@@ -952,17 +963,6 @@ input NotificationsPageInput {
   after: NotificationCursorInput
   createdAfter: DateTime
   limit: Int
-}
-
-type NotificationServiceInfo {
-  devicePlatform: DevicePlatform!
-  service: NotificationServiceType!
-}
-
-"""Type of notification service (Push or Local)"""
-enum NotificationServiceType {
-  LOCAL
-  PUSH
 }
 
 type OAuthProvider {
@@ -1173,7 +1173,6 @@ type Query {
   userAttachments(userId: ID!): [Attachment!]!
   userDevice: UserDevice
   userDevices: [UserDevice!]!
-
   userHasNotifications: Boolean!
 
   """Get user logs with pagination and filtering"""
@@ -1203,6 +1202,7 @@ type RefreshTokenResponse {
 }
 
 input RegisterDeviceDto {
+  appId: String
   deviceId: String
   deviceModel: String
   deviceName: String
@@ -1356,6 +1356,7 @@ enum ServerSettingType {
   MessagesDeleteJobEnabled
   MessagesMaxAge
   PrometheusEnabled
+  PushAllowedAppIds
   PushNotificationsPassthroughServer
   PushPassthroughToken
   RateLimitBlockMs
@@ -1655,8 +1656,6 @@ type User {
   createdAt: DateTime!
   devices: [UserDevice!]
   email: String!
-  emailConfirmationToken: String
-  emailConfirmationTokenRequestedAt: DateTime
   emailConfirmed: Boolean!
   externalNotifySystems: [ExternalNotifySystem!]
   firstName: String
@@ -1664,8 +1663,6 @@ type User {
   id: ID!
   identities: [UserIdentity!]
   lastName: String
-  resetToken: String
-  resetTokenRequestedAt: DateTime
   role: UserRole!
   sessions: [UserSession!]
   templates: [UserTemplate!]
@@ -1704,6 +1701,8 @@ type UserBucket {
 }
 
 type UserDevice {
+  """Client app identifier (APNs topic); null for the Zentik app"""
+  appId: String
   createdAt: DateTime!
   deviceModel: String
   deviceName: String
