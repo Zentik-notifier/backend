@@ -5,6 +5,16 @@ import { RelayPushDto } from './dto/relay-devices.dto';
 import { RelayPushService } from './relay-push.service';
 import { validateRelayPayload } from './relay-payload.validator';
 import { FakeRepo, makeDevice } from './relay-test-utils';
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import type {
+  ExternalApnsPrebuiltVariantDto,
+  ExternalNotifyRequestIosDto,
+} from '../notifications/dto/external-notify.dto';
+import { IOSPushService, SendResult } from '../notifications/ios-push.service';
+import { ServerSettingsService } from '../server-manager/server-settings.service';
+import { RelayDevicesService } from './relay-devices.service';
+import { RelayLimitsService } from './relay-limits.service';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
 import { readFileSync } from 'node:fs';
@@ -34,16 +44,42 @@ async function build() {
   await devices.save(
     makeDevice({ credentialHash: hashRelayCredential(CREDENTIAL) }),
   );
-  const ios = { sendPrebuilt: jest.fn(async () => ({ success: true })) };
-  const service = new RelayPushService(
-    devices as any,
-    new FakeRepo<RelayHub>(['hubId']) as any,
-    { markGone: jest.fn() } as any,
-    { consume: jest.fn(async () => ({ allowed: true })) } as any,
-    { isAllowedPushAppId: jest.fn(async () => true) } as any,
-    ios as any,
+  const sendPrebuilt = jest.fn(
+    async (_request: ExternalNotifyRequestIosDto): Promise<SendResult> => ({
+      success: true,
+    }),
   );
-  return { service, ios };
+  const module = await Test.createTestingModule({
+    providers: [
+      RelayPushService,
+      { provide: getRepositoryToken(RelayDevice), useValue: devices },
+      {
+        provide: getRepositoryToken(RelayHub),
+        useValue: new FakeRepo<RelayHub>(['hubId']),
+      },
+      { provide: RelayDevicesService, useValue: { markGone: jest.fn() } },
+      {
+        provide: RelayLimitsService,
+        useValue: { consume: jest.fn(async () => ({ allowed: true })) },
+      },
+      {
+        provide: ServerSettingsService,
+        useValue: { isAllowedPushAppId: jest.fn(async () => true) },
+      },
+      { provide: IOSPushService, useValue: { sendPrebuilt } },
+    ],
+  }).compile();
+  return { service: module.get(RelayPushService), sendPrebuilt };
+}
+
+/** The encrypted variant the relay handed to APNs for the one request it sent. */
+function sentVariant(
+  sendPrebuilt: jest.Mock<Promise<SendResult>, [ExternalNotifyRequestIosDto]>,
+): ExternalApnsPrebuiltVariantDto | undefined {
+  const payload = sendPrebuilt.mock.calls[0]?.[0].payload;
+  return payload !== undefined && 'encrypted' in payload
+    ? payload.encrypted
+    : undefined;
 }
 
 describe('hub to relay TTL contract', () => {
@@ -56,23 +92,23 @@ describe('hub to relay TTL contract', () => {
       ).toHaveLength(0);
       expect(validateRelayPayload(body.payload, body.pushType)).toEqual([]);
 
-      const { service, ios } = await build();
+      const { service, sendPrebuilt } = await build();
       await service.push(CREDENTIAL, body);
-      const sent = (ios.sendPrebuilt.mock.calls as any)[0][0].payload.encrypted;
-      expect(sent.expiry).toBe(c.relayBody.expiration);
-      expect(sent.collapseId).toBe(c.relayBody.collapseId);
-      expect(sent.payload).toEqual(c.relayBody.payload);
+      const sent = sentVariant(sendPrebuilt);
+      expect(sent?.expiry).toBe(c.relayBody.expiration);
+      expect(sent?.collapseId).toBe(c.relayBody.collapseId);
+      expect(sent?.payload).toEqual(c.relayBody.payload);
     },
   );
 
   it('an old hub that sends neither field gets today behaviour', async () => {
-    const { service, ios } = await build();
+    const { service, sendPrebuilt } = await build();
     await service.push(CREDENTIAL, {
       payload: vector.cases[0].relayBody.payload,
     });
-    const sent = (ios.sendPrebuilt.mock.calls as any)[0][0].payload.encrypted;
-    expect(sent.expiry).toBeUndefined();
-    expect(sent.collapseId).toBeUndefined();
+    const sent = sentVariant(sendPrebuilt);
+    expect(sent?.expiry).toBeUndefined();
+    expect(sent?.collapseId).toBeUndefined();
   });
 
   it('refuses a collapseId over 64 bytes or with non-ASCII', async () => {

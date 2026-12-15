@@ -3,7 +3,11 @@ import { IOSPushService } from './ios-push.service';
 import { LocaleService } from '../common/services/locale.service';
 import { NotificationActionType } from './notifications.types';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
-import { ExternalPlatform } from './dto/external-notify.dto';
+import {
+  ExternalApnsPrebuiltVariantDto,
+  ExternalNotifyRequestIosDto,
+  ExternalPlatform,
+} from './dto/external-notify.dto';
 
 // Mock the crypto utils
 jest.mock('../common/utils/cryptoUtils', () => ({
@@ -27,6 +31,16 @@ jest.mock(
   }),
   { virtual: true },
 );
+
+function requestOf(
+  payload: ExternalApnsPrebuiltVariantDto,
+): ExternalNotifyRequestIosDto {
+  return {
+    platform: ExternalPlatform.IOS,
+    deviceData: { token: 't' },
+    payload,
+  };
+}
 
 describe('IOSPushService', () => {
   let service: IOSPushService;
@@ -142,18 +156,12 @@ describe('IOSPushService', () => {
         failed: [],
       });
       const base = { payload: { aps: {}, e: 'x' }, priority: 10, topic: 'a' };
-      await service.sendPrebuilt({
-        platform: ExternalPlatform.IOS,
-        deviceData: { token: 't' },
-        payload: { ...base, expiry: 1800000300, collapseId: '7:12' },
-      } as any);
-      await service.sendPrebuilt({
-        platform: ExternalPlatform.IOS,
-        deviceData: { token: 't' },
-        payload: base,
-      } as any);
+      await service.sendPrebuilt(
+        requestOf({ ...base, expiry: 1800000300, collapseId: '7:12' }),
+      );
+      await service.sendPrebuilt(requestOf(base));
       const [withTtl, without] = mockProvider.send.mock.calls.map(
-        (call: unknown[]) => call[0] as Record<string, unknown>,
+        (call: unknown[]) => call[0],
       );
       expect(withTtl).toMatchObject({ expiry: 1800000300, collapseId: '7:12' });
       // the library's own default stays: nothing was set
