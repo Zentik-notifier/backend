@@ -156,6 +156,18 @@ export class RelayPushDto {
   @IsInt()
   @Min(0)
   expiration?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'apns-collapse-id of an alert push: a newer push with the same id replaces the older on the lock screen. At most 64 bytes.',
+    maxLength: 64,
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[\x21-\x7e]{1,64}$/, {
+    message: 'collapseId must be 1-64 printable ASCII characters',
+  })
+  collapseId?: string;
 }
 
 export class RelayLimitsDto {

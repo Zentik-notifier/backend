@@ -178,6 +178,10 @@ export class RelayPushService {
                 payload: dto.payload,
                 priority: dto.priority ?? DEFAULT_PRIORITY,
                 topic: device.appId,
+                // R0 (planning#1242): both stay undefined for a hub that sends none, which is
+                // exactly what an alert push has always been.
+                expiry: dto.expiration,
+                collapseId: dto.collapseId,
               }
             : {
                 payload: dto.payload,

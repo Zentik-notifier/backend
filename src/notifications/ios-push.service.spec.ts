@@ -136,6 +136,31 @@ describe('IOSPushService', () => {
       );
     });
 
+    it('puts expiry and collapseId on the APNs notification, and neither when absent (R0)', async () => {
+      mockProvider.send.mockResolvedValue({
+        sent: [{ token: 't' }],
+        failed: [],
+      });
+      const base = { payload: { aps: {}, e: 'x' }, priority: 10, topic: 'a' };
+      await service.sendPrebuilt({
+        platform: ExternalPlatform.IOS,
+        deviceData: { token: 't' },
+        payload: { ...base, expiry: 1800000300, collapseId: '7:12' },
+      } as any);
+      await service.sendPrebuilt({
+        platform: ExternalPlatform.IOS,
+        deviceData: { token: 't' },
+        payload: base,
+      } as any);
+      const [withTtl, without] = mockProvider.send.mock.calls.map(
+        (call: unknown[]) => call[0] as Record<string, unknown>,
+      );
+      expect(withTtl).toMatchObject({ expiry: 1800000300, collapseId: '7:12' });
+      // the library's own default stays: nothing was set
+      expect(without.expiry).not.toBe(1800000300);
+      expect(without.collapseId).not.toBe('7:12');
+    });
+
     it('should handle iOS notification failure', async () => {
       const deviceData = {
         token: 'test_device_token_123',

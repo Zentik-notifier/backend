@@ -26,6 +26,8 @@ export interface ExternalApnsPrebuiltVariantDto {
   pushType?: 'alert' | 'voip' | 'pushtotalk' | 'widgets';
   /** `apns-expiration`, UTC epoch seconds; 0 = do not store. */
   expiry?: number;
+  /** `apns-collapse-id`: a newer push with the same id replaces the older one. At most 64 bytes. */
+  collapseId?: string;
 }
 
 /**

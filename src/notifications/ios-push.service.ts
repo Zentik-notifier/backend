@@ -1009,6 +1009,9 @@ export class IOSPushService {
       if (typeof variant.expiry === 'number') {
         notification_apn.expiry = variant.expiry;
       }
+      if (variant.collapseId) {
+        notification_apn.collapseId = variant.collapseId;
+      }
 
       // Estimate payload size in KB
       const payloadSizeBytes = Buffer.byteLength(
