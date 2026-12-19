@@ -96,6 +96,8 @@ export function makeDevice(over: Partial<RelayDevice> = {}): RelayDevice {
     environment: 'production',
     apnsToken: 'aa'.repeat(32),
     voipToken: null,
+    pushToTalkToken: null,
+    watchVoipToken: null,
     attestKeyId: 'key-1',
     attestPublicKey: 'PEM',
     attestCounter: 0,

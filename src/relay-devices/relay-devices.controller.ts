@@ -84,7 +84,8 @@ export class RelayDevicesController {
 
   @Patch('devices/:id')
   @ApiOperation({
-    summary: 'Update the APNs and/or VoIP token (App Attest assertion)',
+    summary:
+      'Update the APNs, VoIP, push-to-talk and/or watch tokens (App Attest assertion)',
   })
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -97,6 +98,8 @@ export class RelayDevicesController {
       {
         apnsToken: dto.apnsToken,
         voipToken: dto.voipToken,
+        pushToTalkToken: dto.pushToTalkToken,
+        watchVoipToken: dto.watchVoipToken,
         appVersion: dto.appVersion,
       },
       contextOf(req, headers),

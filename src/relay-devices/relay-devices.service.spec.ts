@@ -267,6 +267,28 @@ describe('RelayDevicesService assertions and revoke', () => {
     expect(devices.rows[0].apnsToken).toBe(device.apnsToken);
   });
 
+  it('PATCH sets the push-to-talk and watch tokens, and null withdraws each alone', async () => {
+    const { service, devices } = build();
+    const device = await devices.save(makeDevice());
+    const ptt = 'cd'.repeat(32);
+    const watch = 'ef'.repeat(32);
+    await service.updateToken(
+      device.id,
+      { pushToTalkToken: ptt, watchVoipToken: watch },
+      ctx(),
+    );
+    expect(devices.rows[0].pushToTalkToken).toBe(ptt);
+    expect(devices.rows[0].watchVoipToken).toBe(watch);
+    expect(devices.rows[0].apnsToken).toBe(device.apnsToken);
+    await service.updateToken(
+      device.id,
+      { pushToTalkToken: null },
+      ctx({ challenge: 'B'.repeat(43) }),
+    );
+    expect(devices.rows[0].pushToTalkToken).toBeNull();
+    expect(devices.rows[0].watchVoipToken).toBe(watch);
+  });
+
   it('PATCH can carry just the appVersion', async () => {
     const { service, devices, verifier } = build();
     const device = await devices.save(makeDevice());

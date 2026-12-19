@@ -75,6 +75,8 @@ const PG_UNIQUE_VIOLATION = '23505';
 export interface RelayTokenPatch {
   apnsToken?: string;
   voipToken?: string | null;
+  pushToTalkToken?: string | null;
+  watchVoipToken?: string | null;
   appVersion?: string;
 }
 
@@ -219,7 +221,7 @@ export class RelayDevicesService {
 
   /**
    * Updates the alert token and/or the PushKit token. `voipToken: null`
-   * withdraws the VoIP token; an absent field is left as it is.
+   * withdraws the VoIP token (likewise the push-to-talk and watch tokens); an absent field is left as it is.
    */
   async updateToken(
     id: string,
@@ -229,10 +231,12 @@ export class RelayDevicesService {
     if (
       patch.apnsToken === undefined &&
       patch.voipToken === undefined &&
+      patch.pushToTalkToken === undefined &&
+      patch.watchVoipToken === undefined &&
       patch.appVersion === undefined
     ) {
       throw new BadRequestException(
-        'apnsToken, voipToken or appVersion is required',
+        'apnsToken, voipToken, pushToTalkToken, watchVoipToken or appVersion is required',
       );
     }
     const device = await this.requireDevice(id);
@@ -253,6 +257,18 @@ export class RelayDevicesService {
       update.voipToken = patch.voipToken;
       if ((device.voipToken ?? null) !== patch.voipToken) {
         changed.push('voipToken');
+      }
+    }
+    if (patch.pushToTalkToken !== undefined) {
+      update.pushToTalkToken = patch.pushToTalkToken;
+      if ((device.pushToTalkToken ?? null) !== patch.pushToTalkToken) {
+        changed.push('pushToTalkToken');
+      }
+    }
+    if (patch.watchVoipToken !== undefined) {
+      update.watchVoipToken = patch.watchVoipToken;
+      if ((device.watchVoipToken ?? null) !== patch.watchVoipToken) {
+        changed.push('watchVoipToken');
       }
     }
     if (patch.appVersion !== undefined) {
@@ -325,6 +341,8 @@ export class RelayDevicesService {
       revokedReason: by,
       apnsToken: '',
       voipToken: null,
+      pushToTalkToken: null,
+      watchVoipToken: null,
     });
     await this.emit(() =>
       this.events.trackRelayDeviceRevoked(

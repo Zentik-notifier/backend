@@ -69,6 +69,7 @@ import { AddRelayDevices1770400000000 } from './database/migrations/177040000000
 import { AddNotificationsDeviceCursorIndex1770500000000 } from './database/migrations/1770500000000-AddNotificationsDeviceCursorIndex';
 import { AddRelayDeviceVoipToken1770600000000 } from './database/migrations/1770600000000-AddRelayDeviceVoipToken';
 import { AddRelayDeviceAdminFields1770700000000 } from './database/migrations/1770700000000-AddRelayDeviceAdminFields';
+import { AddRelayDeviceWalkieTokens1770800000000 } from './database/migrations/1770800000000-AddRelayDeviceWalkieTokens';
 
 config({ path: '.env' });
 
@@ -159,6 +160,7 @@ const dataSource = new DataSource({
     AddNotificationsDeviceCursorIndex1770500000000,
     AddRelayDeviceVoipToken1770600000000,
     AddRelayDeviceAdminFields1770700000000,
+    AddRelayDeviceWalkieTokens1770800000000,
   ],
   migrationsTableName: 'migrations',
 });

@@ -20,11 +20,27 @@ import { RelayDevice } from './relay-device.entity';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayHub } from './relay-hub.entity';
 import { RelayLimitsService } from './relay-limits.service';
-import { RELAY_VOIP_TOPIC_SUFFIX } from './relay-devices.constants';
+import {
+  RELAY_PTT_TOPIC_SUFFIX,
+  RELAY_VOIP_TOPIC_SUFFIX,
+  RELAY_WATCH_APP_SUFFIX,
+} from './relay-devices.constants';
 import { validateRelayPayload } from './relay-payload.validator';
 
 const GONE_REASONS = ['Unregistered', 'BadDeviceToken'];
 const DEFAULT_PRIORITY = 10;
+
+type PushLane =
+  | { kind: 'alert'; token: string }
+  | {
+      kind: 'special';
+      token: string;
+      topic: string;
+      apnsType: 'voip' | 'pushtotalk';
+      tokenKind: 'voip' | 'pushtotalk' | 'watch-voip';
+      clear: Partial<RelayDevice>;
+    }
+  | { kind: 'refused'; label: string; refusal: string };
 
 /** True when APNs says this token will never work again (410 / BadDeviceToken). */
 export function isApnsTokenGone(result: SendResult): boolean {
@@ -126,13 +142,13 @@ export class RelayPushService {
       throw new BadRequestException({ status: 'invalid-payload', problems });
     }
 
-    const voip = dto.pushType === 'voip';
-    if (voip && !device.voipToken) {
+    const lane = this.laneOf(device, dto);
+    if (lane.kind === 'refused') {
       // Refused before the limiter: a push that cannot be sent costs no budget.
       this.logger.warn(
-        `relay voip push refused for device ${device.id}: no voip token`,
+        `relay ${lane.label} push refused for device ${device.id}: ${lane.refusal}`,
       );
-      throw new UnprocessableEntityException({ status: 'no-voip-token' });
+      throw new UnprocessableEntityException({ status: lane.refusal });
     }
 
     const decision = await this.limits.consume(device, hub);
@@ -150,21 +166,22 @@ export class RelayPushService {
 
     const request: ExternalNotifyRequestIosDto = {
       platform: ExternalPlatform.IOS,
-      deviceData: { token: voip ? (device.voipToken ?? '') : device.apnsToken },
+      deviceData: { token: lane.token },
       payload: {
-        encrypted: voip
-          ? {
-              payload: dto.payload,
-              priority: DEFAULT_PRIORITY,
-              topic: `${device.appId}${RELAY_VOIP_TOPIC_SUFFIX}`,
-              pushType: 'voip',
-              expiry: dto.expiration,
-            }
-          : {
-              payload: dto.payload,
-              priority: dto.priority ?? DEFAULT_PRIORITY,
-              topic: device.appId,
-            },
+        encrypted:
+          lane.kind === 'alert'
+            ? {
+                payload: dto.payload,
+                priority: dto.priority ?? DEFAULT_PRIORITY,
+                topic: device.appId,
+              }
+            : {
+                payload: dto.payload,
+                priority: DEFAULT_PRIORITY,
+                topic: lane.topic,
+                pushType: lane.apnsType,
+                expiry: dto.expiration,
+              },
       },
     };
 
@@ -177,11 +194,11 @@ export class RelayPushService {
 
     if (isApnsTokenGone(result)) {
       await this.recordFailure(device, reason);
-      if (voip) {
-        // Only the PushKit token died; the alert token may still be good.
-        await this.devices.update(device.id, { voipToken: null });
+      if (lane.kind === 'special') {
+        // Only this token died; the alert token may still be good.
+        await this.devices.update(device.id, lane.clear);
         throw new HttpException(
-          { status: 'gone', tokenKind: 'voip' },
+          { status: 'gone', tokenKind: lane.tokenKind },
           HttpStatus.GONE,
         );
       }
@@ -204,6 +221,65 @@ export class RelayPushService {
       { status: 'failed', reason: result.error ?? 'APNs send failed' },
       HttpStatus.BAD_GATEWAY,
     );
+  }
+
+  /**
+   * Which token and APNs topic a push goes to: the alert token by default,
+   * the PushKit token for `voip`, the PTChannel token for `pushtotalk`, the
+   * Watch app's PushKit token for `voip` with `tokenKind: 'watch-voip'`.
+   */
+  private laneOf(device: RelayDevice, dto: RelayPushDto): PushLane {
+    if (dto.pushType === 'pushtotalk') {
+      if (dto.tokenKind !== undefined) {
+        return {
+          kind: 'refused',
+          label: 'pushtotalk',
+          refusal: 'invalid-token-kind',
+        };
+      }
+      return device.pushToTalkToken
+        ? {
+            kind: 'special',
+            token: device.pushToTalkToken,
+            topic: `${device.appId}${RELAY_PTT_TOPIC_SUFFIX}`,
+            apnsType: 'pushtotalk',
+            tokenKind: 'pushtotalk',
+            clear: { pushToTalkToken: null },
+          }
+        : { kind: 'refused', label: 'pushtotalk', refusal: 'no-ptt-token' };
+    }
+    if (dto.pushType === 'voip' && dto.tokenKind === 'watch-voip') {
+      return device.watchVoipToken
+        ? {
+            kind: 'special',
+            token: device.watchVoipToken,
+            topic: `${device.appId}${RELAY_WATCH_APP_SUFFIX}${RELAY_VOIP_TOPIC_SUFFIX}`,
+            apnsType: 'voip',
+            tokenKind: 'watch-voip',
+            clear: { watchVoipToken: null },
+          }
+        : { kind: 'refused', label: 'watch voip', refusal: 'no-watch-token' };
+    }
+    if (dto.tokenKind !== undefined) {
+      return {
+        kind: 'refused',
+        label: 'alert',
+        refusal: 'invalid-token-kind',
+      };
+    }
+    if (dto.pushType === 'voip') {
+      return device.voipToken
+        ? {
+            kind: 'special',
+            token: device.voipToken,
+            topic: `${device.appId}${RELAY_VOIP_TOPIC_SUFFIX}`,
+            apnsType: 'voip',
+            tokenKind: 'voip',
+            clear: { voipToken: null },
+          }
+        : { kind: 'refused', label: 'voip', refusal: 'no-voip-token' };
+    }
+    return { kind: 'alert', token: device.apnsToken };
   }
 
   /**

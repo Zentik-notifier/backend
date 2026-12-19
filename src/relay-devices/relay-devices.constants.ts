@@ -13,10 +13,23 @@ export const RELAY_PLATFORM_IOS = 'ios';
 export const RELAY_MAX_PAYLOAD_BYTES = 4096;
 
 /** `alert` is the default (neutral alert + `aps`); `voip` is a PushKit call push. */
-export const RELAY_PUSH_TYPES = ['alert', 'voip'] as const;
+export const RELAY_PUSH_TYPES = ['alert', 'voip', 'pushtotalk'] as const;
 export type RelayPushType = (typeof RELAY_PUSH_TYPES)[number];
 /** PushKit topic suffix: the VoIP topic is `<bundle id>.voip`. */
 export const RELAY_VOIP_TOPIC_SUFFIX = '.voip';
+/** Push-to-talk topic: the PTChannel wake topic is `<bundle id>.voip-ptt`. */
+export const RELAY_PTT_TOPIC_SUFFIX = '.voip-ptt';
+/**
+ * The independent Watch app's bundle id is the phone's plus this suffix; its
+ * PushKit topic is `<watch bundle id>.voip`.
+ */
+export const RELAY_WATCH_APP_SUFFIX = '.watchkitapp';
+/**
+ * Which token a `voip` push goes to when the sender names one. Absent means
+ * the phone's own PushKit token. (`pushtotalk` has its own push type.)
+ */
+export const RELAY_VOIP_TOKEN_KINDS = ['watch-voip'] as const;
+export type RelayVoipTokenKind = (typeof RELAY_VOIP_TOKEN_KINDS)[number];
 export const RELAY_MAX_ALERT_TITLE_LENGTH = 64;
 /**
  * Root keys of a relayed payload. `f` is the fingerprint of the key that sealed

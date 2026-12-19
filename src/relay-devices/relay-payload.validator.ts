@@ -96,7 +96,7 @@ export function validateRelayPayload(
   if (pushType !== undefined && !types.includes(pushType)) {
     return [`pushType must be one of ${RELAY_PUSH_TYPES.join(', ')}`];
   }
-  const voip = pushType === 'voip';
+  const voip = pushType === 'voip' || pushType === 'pushtotalk';
   if (!isPlainObject(payload)) {
     return ['payload must be an object'];
   }

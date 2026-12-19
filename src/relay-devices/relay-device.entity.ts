@@ -33,6 +33,14 @@ export class RelayDevice {
   @Column({ type: 'text', nullable: true })
   voipToken: string | null;
 
+  /** PTChannel ephemeral push token. Null = no push-to-talk wakes. */
+  @Column({ type: 'text', nullable: true })
+  pushToTalkToken: string | null;
+
+  /** The Watch app's own PushKit token. Null = no watch wakes. */
+  @Column({ type: 'text', nullable: true })
+  watchVoipToken: string | null;
+
   @Index('UQ_relay_devices_attestKeyId', { unique: true })
   @Column({ type: 'varchar', length: 128 })
   attestKeyId: string;

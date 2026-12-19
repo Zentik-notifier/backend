@@ -15,6 +15,8 @@ import {
 import {
   RELAY_APP_VERSION_MAX,
   RELAY_PUSH_TYPES,
+  RELAY_VOIP_TOKEN_KINDS,
+  type RelayVoipTokenKind,
   RelayPushType,
 } from '../relay-devices.constants';
 
@@ -83,6 +85,25 @@ export class UpdateRelayDeviceDto {
   voipToken?: string | null;
 
   @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Push-to-talk (PTChannel) ephemeral push token (hex); null withdraws it',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(APNS_TOKEN_PATTERN)
+  pushToTalkToken?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Watch app PushKit (VoIP) token (hex); null withdraws it',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(APNS_TOKEN_PATTERN)
+  watchVoipToken?: string | null;
+
+  @ApiPropertyOptional({
     description: 'Client app version; informational, not part of any signature',
     maxLength: RELAY_APP_VERSION_MAX,
   })
@@ -110,6 +131,14 @@ export class RelayPushDto {
   @IsOptional()
   @IsIn(RELAY_PUSH_TYPES)
   pushType?: RelayPushType;
+
+  @ApiPropertyOptional({
+    enum: RELAY_VOIP_TOKEN_KINDS,
+    description: 'On a voip push: send to the Watch app token instead',
+  })
+  @IsOptional()
+  @IsIn(RELAY_VOIP_TOKEN_KINDS)
+  tokenKind?: RelayVoipTokenKind;
 
   @ApiPropertyOptional({
     description: 'apns-expiration, UTC epoch seconds (0 = do not store)',

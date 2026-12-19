@@ -363,4 +363,127 @@ describe('isApnsTokenGone', () => {
       expect(req.payload.encrypted.topic).toBe('app.dominevo.viewer');
     });
   });
+
+  describe('walkie wakes (planning#1305)', () => {
+    const PTT = 'cd'.repeat(32);
+    const WATCH = 'ef'.repeat(32);
+    const wake = () => ({ e: 'envelope', n: 'session-1', f: 'fp-1' });
+
+    it('pushtotalk goes to the PTChannel token with the voip-ptt topic and push type', async () => {
+      const { service, ios, limits } = await build({
+        device: { pushToTalkToken: PTT, voipToken: 'ab'.repeat(32) },
+      });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: wake(),
+          pushType: 'pushtotalk',
+          priority: 5,
+          expiration: 0,
+        }),
+      ).resolves.toEqual({ status: 'sent' });
+      const req = ios.sendPrebuilt.mock.calls[0][0] as any;
+      expect(req.deviceData.token).toBe(PTT);
+      expect(req.payload.encrypted).toMatchObject({
+        topic: 'app.dominevo.viewer.voip-ptt',
+        pushType: 'pushtotalk',
+        priority: 10,
+        expiry: 0,
+        payload: wake(),
+      });
+      expect(limits.consume).toHaveBeenCalledTimes(1);
+    });
+
+    it('a voip push naming watch-voip goes to the watch token and the watch topic', async () => {
+      const { service, ios } = await build({
+        device: { watchVoipToken: WATCH, voipToken: 'ab'.repeat(32) },
+      });
+      await service.push(CREDENTIAL, {
+        payload: wake(),
+        pushType: 'voip',
+        tokenKind: 'watch-voip',
+        expiration: 0,
+      });
+      const req = ios.sendPrebuilt.mock.calls[0][0] as any;
+      expect(req.deviceData.token).toBe(WATCH);
+      expect(req.payload.encrypted).toMatchObject({
+        topic: 'app.dominevo.viewer.watchkitapp.voip',
+        pushType: 'voip',
+        priority: 10,
+      });
+    });
+
+    it('is refused with a typed 422, before the limiter, when the token is missing', async () => {
+      const { service, ios, limits } = await build({ device: {} });
+      await expect(
+        service.push(CREDENTIAL, { payload: wake(), pushType: 'pushtotalk' }),
+      ).rejects.toMatchObject({ response: { status: 'no-ptt-token' } });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: wake(),
+          pushType: 'voip',
+          tokenKind: 'watch-voip',
+        }),
+      ).rejects.toMatchObject({ response: { status: 'no-watch-token' } });
+      expect(limits.consume).not.toHaveBeenCalled();
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+    });
+
+    it('refuses aps on a pushtotalk push, like on a voip push', async () => {
+      const { service, ios } = await build({
+        device: { pushToTalkToken: PTT },
+      });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: payload(),
+          pushType: 'pushtotalk',
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+    });
+
+    it('a token kind on an alert push is refused', async () => {
+      const { service } = await build({ device: { watchVoipToken: WATCH } });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: payload(),
+          tokenKind: 'watch-voip',
+        }),
+      ).rejects.toMatchObject({ response: { status: 'invalid-token-kind' } });
+    });
+
+    it('a dead PTChannel token is cleared alone and the 410 names its kind', async () => {
+      const { service, devices, relay } = await build({
+        device: { pushToTalkToken: PTT, watchVoipToken: WATCH },
+        send: apnsFailure(410, 'Unregistered'),
+      });
+      await expect(
+        service.push(CREDENTIAL, { payload: wake(), pushType: 'pushtotalk' }),
+      ).rejects.toMatchObject({
+        status: 410,
+        response: { status: 'gone', tokenKind: 'pushtotalk' },
+      });
+      expect(devices.rows[0].pushToTalkToken).toBeNull();
+      expect(devices.rows[0].watchVoipToken).toBe(WATCH);
+      expect(relay.markGone).not.toHaveBeenCalled();
+    });
+
+    it('a dead watch token is cleared alone and the 410 names its kind', async () => {
+      const { service, devices } = await build({
+        device: { pushToTalkToken: PTT, watchVoipToken: WATCH },
+        send: apnsFailure(410, 'Unregistered'),
+      });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: wake(),
+          pushType: 'voip',
+          tokenKind: 'watch-voip',
+        }),
+      ).rejects.toMatchObject({
+        status: 410,
+        response: { status: 'gone', tokenKind: 'watch-voip' },
+      });
+      expect(devices.rows[0].watchVoipToken).toBeNull();
+      expect(devices.rows[0].pushToTalkToken).toBe(PTT);
+    });
+  });
 });
