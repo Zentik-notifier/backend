@@ -151,7 +151,15 @@ export class RelayPushService {
       throw new UnprocessableEntityException({ status: lane.refusal });
     }
 
-    const decision = await this.limits.consume(device, hub);
+    // A walkie wake has its own bucket: a group walkie never spends the call budget.
+    const decision =
+      lane.kind === 'special' && lane.tokenKind !== 'voip'
+        ? this.limits.consumeWalkie(
+            device,
+            hub,
+            await this.limits.resolveLimits(device, hub),
+          )
+        : await this.limits.consume(device, hub);
     if (!decision.allowed) {
       this.recordRateLimited(device);
       throw new HttpException(

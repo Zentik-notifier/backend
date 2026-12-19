@@ -74,6 +74,12 @@ export class RelayLimitsService {
   /** Sliding window of recent send times per device (single-node burst guard). */
   private readonly recent = new Map<string, number[]>();
 
+  /** Walkie sends today per device (in memory, per process). */
+  private readonly walkieDay = new Map<
+    string,
+    { start: number; count: number }
+  >();
+
   constructor(
     @InjectRepository(RelayDevice)
     private readonly devices: Repository<RelayDevice>,
@@ -222,6 +228,54 @@ export class RelayLimitsService {
       return { allowed: true };
     }
     return this.capHit(device.id, limits, now, dayStart, monthStart);
+  }
+
+  /**
+   * The walkie lane's own bucket (planning#1305): a group walkie wakes several devices at once and
+   * must never spend the call budget of a doorbell. It keeps its own sliding burst window and its
+   * own per-UTC-day count (in memory, per process like the burst window), bounded by the same
+   * resolved burst and daily caps. The database counters, and so the monthly cap, are the call
+   * lane's and are not touched.
+   */
+  consumeWalkie(
+    device: RelayDevice,
+    hub: RelayHub | null,
+    limits: RelayLimits,
+    now: Date = new Date(),
+  ): RelayLimitDecision {
+    const key = `walkie:${device.id}`;
+    const windowStart = now.getTime() - RELAY_BURST_WINDOW_MS;
+    const recent = (this.recent.get(key) ?? []).filter((t) => t > windowStart);
+    this.recent.set(key, recent);
+    if (limits.burst > 0 && recent.length >= limits.burst) {
+      return {
+        allowed: false,
+        scope: 'burst',
+        retryAfter: secondsUntil(
+          now,
+          new Date(recent[0] + RELAY_BURST_WINDOW_MS),
+        ),
+      };
+    }
+    const dayStart = startOfUtcDay(now);
+    const day = this.walkieDay.get(device.id);
+    const count = day && day.start >= dayStart.getTime() ? day.count : 0;
+    if (limits.daily > 0 && count >= limits.daily) {
+      return {
+        allowed: false,
+        scope: 'daily',
+        retryAfter: secondsUntil(
+          now,
+          new Date(dayStart.getTime() + 24 * 60 * 60 * 1000),
+        ),
+      };
+    }
+    this.walkieDay.set(device.id, {
+      start: dayStart.getTime(),
+      count: count + 1,
+    });
+    recent.push(now.getTime());
+    return { allowed: true };
   }
 
   /** Which cap stopped the send (re-read, so the answer is current). */

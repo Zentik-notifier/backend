@@ -20,6 +20,36 @@ function build(settings: Record<string, number> = {}) {
 const NOW = new Date('2026-12-08T12:00:00Z');
 
 describe('RelayLimitsService', () => {
+  it('the walkie bucket is its own: a burst of wakes never spends the call-push budget', async () => {
+    const { devices, service } = build({ RateLimitRelayBurst: 2 });
+    const device = await devices.save(makeDevice());
+    const limits = await service.resolveLimits(device, null);
+    expect(service.consumeWalkie(device, null, limits, NOW).allowed).toBe(true);
+    expect(service.consumeWalkie(device, null, limits, NOW).allowed).toBe(true);
+    expect(service.consumeWalkie(device, null, limits, NOW)).toMatchObject({
+      allowed: false,
+      scope: 'burst',
+    });
+    // The doorbell's own bucket and counters are untouched.
+    expect((await service.consume(device, null, NOW)).allowed).toBe(true);
+    expect(devices.rows[0].pushCountDay).toBe(1);
+  });
+
+  it('the walkie bucket has its own daily cap', async () => {
+    const { devices, service } = build({ RateLimitRelayDaily: 1 });
+    const device = await devices.save(makeDevice());
+    const limits = await service.resolveLimits(device, null);
+    expect(service.consumeWalkie(device, null, limits, NOW).allowed).toBe(true);
+    expect(
+      service.consumeWalkie(
+        device,
+        null,
+        limits,
+        new Date(NOW.getTime() + 61_000),
+      ),
+    ).toMatchObject({ allowed: false, scope: 'daily' });
+  });
+
   it('stops at the burst cap with a retryAfter', async () => {
     const { devices, service } = build({ RateLimitRelayBurst: 2 });
     const device = await devices.save(makeDevice());

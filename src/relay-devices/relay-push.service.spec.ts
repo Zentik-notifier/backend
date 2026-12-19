@@ -43,6 +43,12 @@ async function build(
   const relay = { markGone: jest.fn() };
   const limits = {
     consume: jest.fn(async () => over.limit ?? { allowed: true }),
+    resolveLimits: jest.fn(async () => ({
+      burst: 30,
+      daily: 1000,
+      monthly: 0,
+    })),
+    consumeWalkie: jest.fn(() => over.limit ?? { allowed: true }),
   };
   const settings = {
     isAllowedPushAppId: jest.fn(async () => over.appAllowed ?? true),
@@ -390,7 +396,29 @@ describe('isApnsTokenGone', () => {
         expiry: 0,
         payload: wake(),
       });
-      expect(limits.consume).toHaveBeenCalledTimes(1);
+      expect(limits.consumeWalkie).toHaveBeenCalledTimes(1);
+      expect(limits.consume).not.toHaveBeenCalled();
+    });
+
+    it('a walkie wake never spends the call-push bucket, and its own limit answers 429', async () => {
+      const { service, ios, limits } = await build({
+        device: { pushToTalkToken: PTT, watchVoipToken: WATCH },
+        limit: { allowed: false, scope: 'burst', retryAfter: 7 },
+      });
+      for (const request of [
+        { payload: wake(), pushType: 'pushtotalk' as const },
+        {
+          payload: wake(),
+          pushType: 'voip' as const,
+          tokenKind: 'watch-voip' as const,
+        },
+      ]) {
+        await expect(service.push(CREDENTIAL, request)).rejects.toMatchObject({
+          status: 429,
+        });
+      }
+      expect(limits.consume).not.toHaveBeenCalled();
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
     });
 
     it('a voip push naming watch-voip goes to the watch token and the watch topic', async () => {
