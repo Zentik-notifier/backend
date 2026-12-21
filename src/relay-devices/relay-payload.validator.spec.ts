@@ -19,12 +19,28 @@ describe('validateRelayPayload', () => {
     expect(validateRelayPayload(good())).toEqual([]);
   });
 
+  it('accepts a neutral alert body', () => {
+    const p = good();
+    (p.aps.alert as Record<string, unknown>).body =
+      'New notification, open the app to see it';
+    expect(validateRelayPayload(p)).toEqual([]);
+  });
+
+  it('accepts an alert body of exactly the limit', () => {
+    const p = good();
+    (p.aps.alert as Record<string, unknown>).body = 'x'.repeat(120);
+    expect(validateRelayPayload(p)).toEqual([]);
+  });
+
   it.each([
     ['no envelope', (p: any) => delete p.e],
     ['empty envelope', (p: any) => (p.e = '')],
     ['no mutable-content', (p: any) => delete p.aps['mutable-content']],
     ['mutable-content 0', (p: any) => (p.aps['mutable-content'] = 0)],
-    ['alert body', (p: any) => (p.aps.alert.body = 'readable spam')],
+    ['empty alert body', (p: any) => (p.aps.alert.body = '')],
+    ['long alert body', (p: any) => (p.aps.alert.body = 'x'.repeat(121))],
+    ['non-string alert body', (p: any) => (p.aps.alert.body = 42)],
+    ['unknown alert key', (p: any) => (p.aps.alert.subtitle = 'spam')],
     ['alert as plain string', (p: any) => (p.aps.alert = 'spam')],
     ['long title', (p: any) => (p.aps.alert.title = 'x'.repeat(65))],
     ['unknown aps key', (p: any) => (p.aps['content-available'] = 1)],

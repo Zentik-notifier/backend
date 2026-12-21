@@ -2,6 +2,7 @@ import {
   RELAY_ALLOWED_APS_KEYS,
   RELAY_ALLOWED_ROOT_KEYS,
   RELAY_MAX_KEY_FINGERPRINT_LENGTH,
+  RELAY_MAX_ALERT_BODY_LENGTH,
   RELAY_MAX_ALERT_TITLE_LENGTH,
   RELAY_MAX_PAYLOAD_BYTES,
   RELAY_PUSH_TYPES,
@@ -17,12 +18,14 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function validateAlert(alert: unknown, errors: string[]): void {
   if (!isPlainObject(alert)) {
-    errors.push('aps.alert must be an object with a title only');
+    errors.push('aps.alert must be an object with a title and an optional body');
     return;
   }
   for (const key of Object.keys(alert)) {
-    if (key !== 'title') {
-      errors.push(`aps.alert.${key} is not allowed (neutral title only)`);
+    if (key !== 'title' && key !== 'body') {
+      errors.push(
+        `aps.alert.${key} is not allowed (neutral title and optional body only)`,
+      );
     }
   }
   const title = alert.title;
@@ -34,6 +37,18 @@ function validateAlert(alert: unknown, errors: string[]): void {
     errors.push(
       `aps.alert.title must be a string of 1-${RELAY_MAX_ALERT_TITLE_LENGTH} chars`,
     );
+  }
+  if ('body' in alert) {
+    const body = alert.body;
+    if (
+      typeof body !== 'string' ||
+      body.length === 0 ||
+      body.length > RELAY_MAX_ALERT_BODY_LENGTH
+    ) {
+      errors.push(
+        `aps.alert.body must be a string of 1-${RELAY_MAX_ALERT_BODY_LENGTH} chars`,
+      );
+    }
   }
 }
 

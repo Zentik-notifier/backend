@@ -44,6 +44,8 @@ export const RELAY_WATCH_APP_SUFFIX = '.watchkitapp';
 export const RELAY_VOIP_TOKEN_KINDS = ['watch-voip'] as const;
 export type RelayVoipTokenKind = (typeof RELAY_VOIP_TOKEN_KINDS)[number];
 export const RELAY_MAX_ALERT_TITLE_LENGTH = 64;
+/** The optional alert body is a neutral line ("open the app to see it"), never content. */
+export const RELAY_MAX_ALERT_BODY_LENGTH = 120;
 /**
  * Root keys of a relayed payload. `f` is the fingerprint of the key that sealed
  * `e`, so a phone paired with several hubs knows which key opens it.

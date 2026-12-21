@@ -139,7 +139,7 @@ describe('RelayPushService', () => {
   it('refuses a payload of the wrong shape with 400', async () => {
     const { service, ios } = await build();
     const bad: any = payload();
-    bad.aps.alert.body = 'readable spam';
+    bad.aps.alert.subtitle = 'readable spam';
     await expect(
       service.push(CREDENTIAL, { payload: bad }),
     ).rejects.toMatchObject({ status: 400 });
