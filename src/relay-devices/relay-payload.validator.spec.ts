@@ -97,4 +97,39 @@ describe('validateRelayPayload', () => {
       expect(validateRelayPayload(voip())).not.toEqual([]);
     });
   });
+
+  describe('widgets push (planning#1443)', () => {
+    const widgets = () => ({ aps: { 'content-changed': true } });
+
+    it('accepts exactly {aps:{content-changed:true}}', () => {
+      expect(validateRelayPayload(widgets(), 'widgets')).toEqual([]);
+    });
+
+    it.each([
+      ['an envelope root key', (p: any) => (p.e = 'x')],
+      ['an unknown root key', (p: any) => (p.z = 1)],
+      ['an extra aps key', (p: any) => (p.aps['mutable-content'] = 1)],
+      ['an alert', (p: any) => (p.aps.alert = { title: 'x' })],
+      ['content-changed 1', (p: any) => (p.aps['content-changed'] = 1)],
+      ['content-changed false', (p: any) => (p.aps['content-changed'] = false)],
+      [
+        'content-changed "true"',
+        (p: any) => (p.aps['content-changed'] = 'true'),
+      ],
+      ['no content-changed', (p: any) => delete p.aps['content-changed']],
+      ['no aps', (p: any) => delete p.aps],
+      ['aps not an object', (p: any) => (p.aps = true)],
+    ])('refuses %s', (_name, mutate) => {
+      const p = widgets();
+      mutate(p);
+      expect(validateRelayPayload(p, 'widgets')).not.toEqual([]);
+    });
+
+    it('refuses a non-object payload, and the widgets body on the other types', () => {
+      expect(validateRelayPayload(null, 'widgets')).not.toEqual([]);
+      expect(validateRelayPayload(widgets())).not.toEqual([]);
+      expect(validateRelayPayload(widgets(), 'alert')).not.toEqual([]);
+      expect(validateRelayPayload(widgets(), 'voip')).not.toEqual([]);
+    });
+  });
 });

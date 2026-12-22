@@ -41,6 +41,10 @@ export class RelayDevice {
   @Column({ type: 'text', nullable: true })
   watchVoipToken: string | null;
 
+  /** WidgetKit push token. Null = no widget reloads. */
+  @Column({ type: 'text', nullable: true })
+  widgetToken: string | null;
+
   @Index('UQ_relay_devices_attestKeyId', { unique: true })
   @Column({ type: 'varchar', length: 128 })
   attestKeyId: string;

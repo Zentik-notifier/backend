@@ -23,7 +23,7 @@ export interface ExternalApnsPrebuiltVariantDto {
   priority?: number;
   topic?: string;
   /** `apns-push-type`; omitted keeps the library default (alert). */
-  pushType?: 'alert' | 'voip' | 'pushtotalk';
+  pushType?: 'alert' | 'voip' | 'pushtotalk' | 'widgets';
   /** `apns-expiration`, UTC epoch seconds; 0 = do not store. */
   expiry?: number;
 }

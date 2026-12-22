@@ -13,7 +13,12 @@ export const RELAY_PLATFORM_IOS = 'ios';
 export const RELAY_MAX_PAYLOAD_BYTES = 4096;
 
 /** `alert` is the default (neutral alert + `aps`); `voip` is a PushKit call push. */
-export const RELAY_PUSH_TYPES = ['alert', 'voip', 'pushtotalk'] as const;
+export const RELAY_PUSH_TYPES = [
+  'alert',
+  'voip',
+  'pushtotalk',
+  'widgets',
+] as const;
 export type RelayPushType = (typeof RELAY_PUSH_TYPES)[number];
 /** PushKit topic suffix: the VoIP topic is `<bundle id>.voip`. */
 export const RELAY_VOIP_TOPIC_SUFFIX = '.voip';
@@ -23,6 +28,14 @@ export const RELAY_PTT_TOPIC_SUFFIX = '.voip-ptt';
  * The independent Watch app's bundle id is the phone's plus this suffix; its
  * PushKit topic is `<watch bundle id>.voip`.
  */
+/** WidgetKit reload topic: `<bundle id>.push-type.widgets`. */
+export const RELAY_WIDGETS_TOPIC_SUFFIX = '.push-type.widgets';
+/**
+ * The widget reload bucket (planning#1443): a burst of 10, one token back every 5 minutes, per
+ * device. Each reload makes the phone re-read every widget, and iOS budgets them anyway.
+ */
+export const RELAY_WIDGET_BURST = 10;
+export const RELAY_WIDGET_REFILL_MS = 5 * 60 * 1000;
 export const RELAY_WATCH_APP_SUFFIX = '.watchkitapp';
 /**
  * Which token a `voip` push goes to when the sender names one. Absent means

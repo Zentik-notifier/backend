@@ -104,6 +104,15 @@ export class UpdateRelayDeviceDto {
   watchVoipToken?: string | null;
 
   @ApiPropertyOptional({
+    nullable: true,
+    description: 'WidgetKit push token (hex); null withdraws it',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(APNS_TOKEN_PATTERN)
+  widgetToken?: string | null;
+
+  @ApiPropertyOptional({
     description: 'Client app version; informational, not part of any signature',
     maxLength: RELAY_APP_VERSION_MAX,
   })

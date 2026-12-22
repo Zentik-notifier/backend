@@ -77,6 +77,7 @@ export interface RelayTokenPatch {
   voipToken?: string | null;
   pushToTalkToken?: string | null;
   watchVoipToken?: string | null;
+  widgetToken?: string | null;
   appVersion?: string;
 }
 
@@ -233,10 +234,11 @@ export class RelayDevicesService {
       patch.voipToken === undefined &&
       patch.pushToTalkToken === undefined &&
       patch.watchVoipToken === undefined &&
+      patch.widgetToken === undefined &&
       patch.appVersion === undefined
     ) {
       throw new BadRequestException(
-        'apnsToken, voipToken, pushToTalkToken, watchVoipToken or appVersion is required',
+        'apnsToken, voipToken, pushToTalkToken, watchVoipToken, widgetToken or appVersion is required',
       );
     }
     const device = await this.requireDevice(id);
@@ -269,6 +271,12 @@ export class RelayDevicesService {
       update.watchVoipToken = patch.watchVoipToken;
       if ((device.watchVoipToken ?? null) !== patch.watchVoipToken) {
         changed.push('watchVoipToken');
+      }
+    }
+    if (patch.widgetToken !== undefined) {
+      update.widgetToken = patch.widgetToken;
+      if ((device.widgetToken ?? null) !== patch.widgetToken) {
+        changed.push('widgetToken');
       }
     }
     if (patch.appVersion !== undefined) {
@@ -343,6 +351,7 @@ export class RelayDevicesService {
       voipToken: null,
       pushToTalkToken: null,
       watchVoipToken: null,
+      widgetToken: null,
     });
     await this.emit(() =>
       this.events.trackRelayDeviceRevoked(

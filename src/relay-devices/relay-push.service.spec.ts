@@ -49,6 +49,7 @@ async function build(
       monthly: 0,
     })),
     consumeWalkie: jest.fn(() => over.limit ?? { allowed: true }),
+    consumeWidget: jest.fn(() => over.limit ?? { allowed: true }),
   };
   const settings = {
     isAllowedPushAppId: jest.fn(async () => over.appAllowed ?? true),
@@ -512,6 +513,116 @@ describe('isApnsTokenGone', () => {
       });
       expect(devices.rows[0].watchVoipToken).toBeNull();
       expect(devices.rows[0].pushToTalkToken).toBe(PTT);
+    });
+  });
+
+  describe('widget reloads (planning#1443)', () => {
+    const WIDGET = '9a'.repeat(32);
+    const reload = () => ({ aps: { 'content-changed': true } });
+
+    it('goes to the widget token with the push-type.widgets topic and the widgets push type', async () => {
+      const { service, ios, limits } = await build({
+        device: { widgetToken: WIDGET },
+      });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: reload(),
+          pushType: 'widgets',
+          priority: 5,
+        }),
+      ).resolves.toEqual({ status: 'sent' });
+      const req = ios.sendPrebuilt.mock.calls[0][0] as any;
+      expect(req.deviceData.token).toBe(WIDGET);
+      expect(req.payload.encrypted).toMatchObject({
+        topic: 'app.dominevo.viewer.push-type.widgets',
+        pushType: 'widgets',
+        priority: 5,
+        payload: reload(),
+      });
+      expect(limits.consumeWidget).toHaveBeenCalledTimes(1);
+      expect(limits.consume).not.toHaveBeenCalled();
+      expect(limits.consumeWalkie).not.toHaveBeenCalled();
+    });
+
+    it('is refused with a typed 422, before the limiter, when there is no widget token', async () => {
+      const { service, ios, limits } = await build({ device: {} });
+      await expect(
+        service.push(CREDENTIAL, { payload: reload(), pushType: 'widgets' }),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: { status: 'no-widget-token' },
+      });
+      expect(limits.consumeWidget).not.toHaveBeenCalled();
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+    });
+
+    it('refuses a token kind and any other payload with a 400', async () => {
+      const { service, ios } = await build({ device: { widgetToken: WIDGET } });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: reload(),
+          pushType: 'widgets',
+          tokenKind: 'watch-voip',
+        }),
+      ).rejects.toMatchObject({ response: { status: 'invalid-token-kind' } });
+      await expect(
+        service.push(CREDENTIAL, {
+          payload: { aps: { 'content-changed': true, badge: 1 } },
+          pushType: 'widgets',
+        }),
+      ).rejects.toMatchObject({
+        status: 400,
+        response: { status: 'invalid-payload' },
+      });
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+    });
+
+    it('its own limit answers 429 with the widget scope, and the alert budget is never spent', async () => {
+      const { service, ios, limits } = await build({
+        device: { widgetToken: WIDGET },
+        limit: { allowed: false, scope: 'widget', retryAfter: 300 },
+      });
+      await expect(
+        service.push(CREDENTIAL, { payload: reload(), pushType: 'widgets' }),
+      ).rejects.toMatchObject({
+        status: 429,
+        response: { status: 'rate-limited', scope: 'widget', retryAfter: 300 },
+      });
+      expect(limits.consume).not.toHaveBeenCalled();
+      expect(ios.sendPrebuilt).not.toHaveBeenCalled();
+    });
+
+    it('an alert push never spends the widget bucket', async () => {
+      const { service, limits } = await build({
+        device: { widgetToken: WIDGET },
+      });
+      await service.push(CREDENTIAL, { payload: payload() });
+      expect(limits.consume).toHaveBeenCalledTimes(1);
+      expect(limits.consumeWidget).not.toHaveBeenCalled();
+    });
+
+    it('a dead widget token is cleared alone and the 410 names its kind', async () => {
+      const { service, devices, relay } = await build({
+        device: {
+          widgetToken: WIDGET,
+          pushToTalkToken: 'cd'.repeat(32),
+          voipToken: 'ab'.repeat(32),
+        },
+        send: apnsFailure(410, 'Unregistered'),
+      });
+      const alertToken = devices.rows[0].apnsToken;
+      await expect(
+        service.push(CREDENTIAL, { payload: reload(), pushType: 'widgets' }),
+      ).rejects.toMatchObject({
+        status: 410,
+        response: { status: 'gone', tokenKind: 'widgets' },
+      });
+      expect(devices.rows[0].widgetToken).toBeNull();
+      expect(devices.rows[0].pushToTalkToken).toBe('cd'.repeat(32));
+      expect(devices.rows[0].voipToken).toBe('ab'.repeat(32));
+      expect(devices.rows[0].apnsToken).toBe(alertToken);
+      expect(devices.rows[0].status).toBe('active');
+      expect(relay.markGone).not.toHaveBeenCalled();
     });
   });
 });

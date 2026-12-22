@@ -3,7 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ServerSettingType } from '../entities/server-setting.entity';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
-import { RELAY_BURST_WINDOW_MS } from './relay-devices.constants';
+import {
+  RELAY_BURST_WINDOW_MS,
+  RELAY_WIDGET_BURST,
+  RELAY_WIDGET_REFILL_MS,
+} from './relay-devices.constants';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
 
@@ -35,7 +39,7 @@ export interface RelayLimitsResolution {
   source: RelayLimitSources;
 }
 
-export type RelayLimitScope = 'burst' | 'daily' | 'monthly';
+export type RelayLimitScope = 'burst' | 'daily' | 'monthly' | 'widget';
 
 export type RelayLimitDecision =
   | { allowed: true }
@@ -78,6 +82,12 @@ export class RelayLimitsService {
   private readonly walkieDay = new Map<
     string,
     { start: number; count: number }
+  >();
+
+  /** Widget reload tokens per device (in memory, per process). */
+  private readonly widgetBucket = new Map<
+    string,
+    { tokens: number; at: number }
   >();
 
   constructor(
@@ -275,6 +285,40 @@ export class RelayLimitsService {
       count: count + 1,
     });
     recent.push(now.getTime());
+    return { allowed: true };
+  }
+
+  /**
+   * The widget reload bucket (planning#1443): a token bucket of its own, `RELAY_WIDGET_BURST` deep,
+   * one token back every `RELAY_WIDGET_REFILL_MS`, per device and in memory like the walkie one. It
+   * takes no resolved limits (no device/hub/global override covers it) and touches neither the
+   * alert/call counters nor the walkie window.
+   */
+  consumeWidget(
+    device: RelayDevice,
+    now: Date = new Date(),
+  ): RelayLimitDecision {
+    const at = now.getTime();
+    const bucket = this.widgetBucket.get(device.id);
+    const elapsed = bucket ? Math.max(0, at - bucket.at) : 0;
+    const refilled = bucket
+      ? Math.min(
+          RELAY_WIDGET_BURST,
+          bucket.tokens + elapsed / RELAY_WIDGET_REFILL_MS,
+        )
+      : RELAY_WIDGET_BURST;
+    if (refilled < 1) {
+      this.widgetBucket.set(device.id, { tokens: refilled, at });
+      return {
+        allowed: false,
+        scope: 'widget',
+        retryAfter: Math.max(
+          1,
+          Math.ceil(((1 - refilled) * RELAY_WIDGET_REFILL_MS) / 1000),
+        ),
+      };
+    }
+    this.widgetBucket.set(device.id, { tokens: refilled - 1, at });
     return { allowed: true };
   }
 

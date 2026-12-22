@@ -98,6 +98,7 @@ export function makeDevice(over: Partial<RelayDevice> = {}): RelayDevice {
     voipToken: null,
     pushToTalkToken: null,
     watchVoipToken: null,
+    widgetToken: null,
     attestKeyId: 'key-1',
     attestPublicKey: 'PEM',
     attestCounter: 0,

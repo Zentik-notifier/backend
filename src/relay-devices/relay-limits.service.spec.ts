@@ -246,4 +246,45 @@ describe('RelayLimitsService', () => {
       ),
     ).toEqual(new Date('2027-01-01T00:00:00Z'));
   });
+
+  describe('the widget reload bucket (planning#1443)', () => {
+    it('holds a burst of 10, then refuses with its own scope and a retryAfter of one refill', async () => {
+      const { devices, service } = build();
+      const device = await devices.save(makeDevice());
+      for (let i = 0; i < 10; i++) {
+        expect(service.consumeWidget(device, NOW).allowed).toBe(true);
+      }
+      expect(service.consumeWidget(device, NOW)).toEqual({
+        allowed: false,
+        scope: 'widget',
+        retryAfter: 300,
+      });
+    });
+
+    it('gives one token back every 5 minutes', async () => {
+      const { devices, service } = build();
+      const device = await devices.save(makeDevice());
+      for (let i = 0; i < 10; i++) service.consumeWidget(device, NOW);
+      const early = new Date(NOW.getTime() + 299_000);
+      expect(service.consumeWidget(device, early).allowed).toBe(false);
+      const later = new Date(NOW.getTime() + 300_000);
+      expect(service.consumeWidget(device, later).allowed).toBe(true);
+      expect(service.consumeWidget(device, later).allowed).toBe(false);
+    });
+
+    it('is per device, and never spends the alert or call budget (nor the reverse)', async () => {
+      const { devices, service } = build({ RateLimitRelayBurst: 1 });
+      const device = await devices.save(makeDevice());
+      const other = await devices.save(makeDevice({ id: 'other-device' }));
+      for (let i = 0; i < 10; i++) service.consumeWidget(device, NOW);
+      expect(service.consumeWidget(device, NOW).allowed).toBe(false);
+      expect(service.consumeWidget(other, NOW).allowed).toBe(true);
+      // The alert bucket (burst 1) is untouched by ten widget reloads.
+      expect((await service.consume(device, null, NOW)).allowed).toBe(true);
+      expect(devices.rows[0].pushCountDay).toBe(1);
+      expect((await service.consume(device, null, NOW)).allowed).toBe(false);
+      // ...and an exhausted alert bucket does not stop a fresh device's widget bucket.
+      expect(service.consumeWidget(other, NOW).allowed).toBe(true);
+    });
+  });
 });

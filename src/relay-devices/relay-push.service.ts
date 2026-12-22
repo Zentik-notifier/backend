@@ -19,16 +19,19 @@ import { hashRelayCredential } from './relay-credential.util';
 import { RelayDevice } from './relay-device.entity';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayHub } from './relay-hub.entity';
-import { RelayLimitsService } from './relay-limits.service';
+import { RelayLimitDecision, RelayLimitsService } from './relay-limits.service';
 import {
   RELAY_PTT_TOPIC_SUFFIX,
   RELAY_VOIP_TOPIC_SUFFIX,
   RELAY_WATCH_APP_SUFFIX,
+  RELAY_WIDGETS_TOPIC_SUFFIX,
 } from './relay-devices.constants';
 import { validateRelayPayload } from './relay-payload.validator';
 
 const GONE_REASONS = ['Unregistered', 'BadDeviceToken'];
 const DEFAULT_PRIORITY = 10;
+/** A widget reload is not urgent: APNs priority 5. */
+const WIDGET_PRIORITY = 5;
 
 type PushLane =
   | { kind: 'alert'; token: string }
@@ -36,8 +39,8 @@ type PushLane =
       kind: 'special';
       token: string;
       topic: string;
-      apnsType: 'voip' | 'pushtotalk';
-      tokenKind: 'voip' | 'pushtotalk' | 'watch-voip';
+      apnsType: 'voip' | 'pushtotalk' | 'widgets';
+      tokenKind: 'voip' | 'pushtotalk' | 'watch-voip' | 'widgets';
       clear: Partial<RelayDevice>;
     }
   | { kind: 'refused'; label: string; refusal: string };
@@ -152,14 +155,7 @@ export class RelayPushService {
     }
 
     // A walkie wake has its own bucket: a group walkie never spends the call budget.
-    const decision =
-      lane.kind === 'special' && lane.tokenKind !== 'voip'
-        ? this.limits.consumeWalkie(
-            device,
-            hub,
-            await this.limits.resolveLimits(device, hub),
-          )
-        : await this.limits.consume(device, hub);
+    const decision = await this.consumeFor(lane, device, hub);
     if (!decision.allowed) {
       this.recordRateLimited(device);
       throw new HttpException(
@@ -185,7 +181,10 @@ export class RelayPushService {
               }
             : {
                 payload: dto.payload,
-                priority: DEFAULT_PRIORITY,
+                priority:
+                  lane.apnsType === 'widgets'
+                    ? (dto.priority ?? WIDGET_PRIORITY)
+                    : DEFAULT_PRIORITY,
                 topic: lane.topic,
                 pushType: lane.apnsType,
                 expiry: dto.expiration,
@@ -231,12 +230,51 @@ export class RelayPushService {
     );
   }
 
+  /** The bucket a lane spends: alert and call pushes the call budget, walkie and widget their own. */
+  private async consumeFor(
+    lane: Exclude<PushLane, { kind: 'refused' }>,
+    device: RelayDevice,
+    hub: RelayHub | null,
+  ): Promise<RelayLimitDecision> {
+    if (lane.kind === 'special' && lane.tokenKind === 'widgets') {
+      return this.limits.consumeWidget(device);
+    }
+    if (lane.kind === 'special' && lane.tokenKind !== 'voip') {
+      // A walkie wake has its own bucket: a group walkie never spends the call budget.
+      return this.limits.consumeWalkie(
+        device,
+        hub,
+        await this.limits.resolveLimits(device, hub),
+      );
+    }
+    return this.limits.consume(device, hub);
+  }
+
   /**
    * Which token and APNs topic a push goes to: the alert token by default,
    * the PushKit token for `voip`, the PTChannel token for `pushtotalk`, the
    * Watch app's PushKit token for `voip` with `tokenKind: 'watch-voip'`.
    */
   private laneOf(device: RelayDevice, dto: RelayPushDto): PushLane {
+    if (dto.pushType === 'widgets') {
+      if (dto.tokenKind !== undefined) {
+        return {
+          kind: 'refused',
+          label: 'widgets',
+          refusal: 'invalid-token-kind',
+        };
+      }
+      return device.widgetToken
+        ? {
+            kind: 'special',
+            token: device.widgetToken,
+            topic: `${device.appId}${RELAY_WIDGETS_TOPIC_SUFFIX}`,
+            apnsType: 'widgets',
+            tokenKind: 'widgets',
+            clear: { widgetToken: null },
+          }
+        : { kind: 'refused', label: 'widgets', refusal: 'no-widget-token' };
+    }
     if (dto.pushType === 'pushtotalk') {
       if (dto.tokenKind !== undefined) {
         return {

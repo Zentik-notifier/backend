@@ -83,6 +83,38 @@ function validateAps(aps: unknown, errors: string[]): void {
 }
 
 /**
+ * A WidgetKit reload carries nothing but `{ aps: { 'content-changed': true } }`:
+ * no envelope, no alert, no other key.
+ */
+function validateWidgetsPayload(payload: unknown): string[] {
+  if (!isPlainObject(payload)) {
+    return ['payload must be an object'];
+  }
+  const errors: string[] = [];
+  for (const key of Object.keys(payload)) {
+    if (key !== 'aps') {
+      errors.push(
+        `${key} is not allowed at the payload root of a widgets push`,
+      );
+    }
+  }
+  const aps = payload.aps;
+  if (!isPlainObject(aps)) {
+    errors.push('aps must be an object');
+    return errors;
+  }
+  for (const key of Object.keys(aps)) {
+    if (key !== 'content-changed') {
+      errors.push(`aps.${key} is not allowed on a widgets push`);
+    }
+  }
+  if (aps['content-changed'] !== true) {
+    errors.push('aps.content-changed must be true');
+  }
+  return errors;
+}
+
+/**
  * Shape check of a relayed payload: an opaque envelope (`e`) with a neutral
  * alert, so a leaked credential cannot be used to send readable spam.
  * Returns the list of problems; empty means accepted.
@@ -95,6 +127,9 @@ export function validateRelayPayload(
   const types: readonly unknown[] = RELAY_PUSH_TYPES;
   if (pushType !== undefined && !types.includes(pushType)) {
     return [`pushType must be one of ${RELAY_PUSH_TYPES.join(', ')}`];
+  }
+  if (pushType === 'widgets') {
+    return validateWidgetsPayload(payload);
   }
   const voip = pushType === 'voip' || pushType === 'pushtotalk';
   if (!isPlainObject(payload)) {
