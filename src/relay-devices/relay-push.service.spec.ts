@@ -520,7 +520,7 @@ describe('isApnsTokenGone', () => {
     const WIDGET = '9a'.repeat(32);
     const reload = () => ({ aps: { 'content-changed': true } });
 
-    it('goes to the widget token with the push-type.widgets topic and the widgets push type', async () => {
+    it('goes to the widget token with the push-type.widgets topic and type, at priority 5 whatever the caller asks', async () => {
       const { service, ios, limits } = await build({
         device: { widgetToken: WIDGET },
       });
@@ -528,7 +528,7 @@ describe('isApnsTokenGone', () => {
         service.push(CREDENTIAL, {
           payload: reload(),
           pushType: 'widgets',
-          priority: 5,
+          priority: 10,
         }),
       ).resolves.toEqual({ status: 'sent' });
       const req = ios.sendPrebuilt.mock.calls[0][0] as any;
@@ -556,7 +556,7 @@ describe('isApnsTokenGone', () => {
       expect(ios.sendPrebuilt).not.toHaveBeenCalled();
     });
 
-    it('refuses a token kind and any other payload with a 400', async () => {
+    it('refuses a token kind and any other payload', async () => {
       const { service, ios } = await build({ device: { widgetToken: WIDGET } });
       await expect(
         service.push(CREDENTIAL, {

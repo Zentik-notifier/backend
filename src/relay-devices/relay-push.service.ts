@@ -181,9 +181,10 @@ export class RelayPushService {
               }
             : {
                 payload: dto.payload,
+                // A widget reload is never urgent: the caller cannot raise it.
                 priority:
                   lane.apnsType === 'widgets'
-                    ? (dto.priority ?? WIDGET_PRIORITY)
+                    ? WIDGET_PRIORITY
                     : DEFAULT_PRIORITY,
                 topic: lane.topic,
                 pushType: lane.apnsType,
