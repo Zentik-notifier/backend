@@ -18,7 +18,9 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function validateAlert(alert: unknown, errors: string[]): void {
   if (!isPlainObject(alert)) {
-    errors.push('aps.alert must be an object with a title and an optional body');
+    errors.push(
+      'aps.alert must be an object with a title and an optional body',
+    );
     return;
   }
   for (const key of Object.keys(alert)) {
