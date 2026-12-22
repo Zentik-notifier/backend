@@ -2,7 +2,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { hashRelayCredential } from './relay-credential.util';
 import { RelayPushDto } from './dto/relay-devices.dto';
-import { RelayPushService } from './relay-push.service';
+import { RelayPushService, scopedCollapseId } from './relay-push.service';
 import { validateRelayPayload } from './relay-payload.validator';
 import { FakeRepo, makeDevice } from './relay-test-utils';
 import { Test } from '@nestjs/testing';
@@ -96,7 +96,12 @@ describe('hub to relay TTL contract', () => {
       await service.push(CREDENTIAL, body);
       const sent = sentVariant(sendPrebuilt);
       expect(sent?.expiry).toBe(c.relayBody.expiration);
-      expect(sent?.collapseId).toBe(c.relayBody.collapseId);
+      expect(sent?.collapseId).toBe(
+        scopedCollapseId(
+          makeDevice({ hubId: 'hub-0000001' }),
+          c.relayBody.collapseId,
+        ),
+      );
       expect(sent?.payload).toEqual(c.relayBody.payload);
     },
   );

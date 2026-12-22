@@ -69,6 +69,101 @@ async function build(
 }
 
 describe('RelayPushService', () => {
+  describe('collapse id', () => {
+    const sentCollapse = (ios: { sendPrebuilt: jest.Mock }) =>
+      ios.sendPrebuilt.mock.calls[0][0].payload.encrypted.collapseId;
+
+    it('is a fixed-length hash of the authenticated hub and the hub id, within 64 bytes', async () => {
+      const { service, ios } = await build();
+      await service.push(CREDENTIAL, {
+        payload: payload(),
+        collapseId: '7:12',
+      });
+      const id = sentCollapse(ios);
+      expect(id).not.toBe('7:12');
+      expect(Buffer.byteLength(id)).toBeLessThanOrEqual(64);
+      expect(id).toMatch(/^[\x21-\x7e]+$/);
+    });
+
+    it('differs between two hubs sending the same id', async () => {
+      const a = await build({ device: { hubId: 'hub-aaaaaaa' } });
+      const b = await build({ device: { hubId: 'hub-bbbbbbb' } });
+      await a.service.push(CREDENTIAL, {
+        payload: payload(),
+        collapseId: '7:12',
+      });
+      await b.service.push(CREDENTIAL, {
+        payload: payload(),
+        collapseId: '7:12',
+      });
+      expect(sentCollapse(a.ios)).not.toBe(sentCollapse(b.ios));
+    });
+
+    it('is stable for the same hub and id, and differs for another id', async () => {
+      const a = await build();
+      const b = await build();
+      await a.service.push(CREDENTIAL, {
+        payload: payload(),
+        collapseId: '7:12',
+      });
+      await b.service.push(CREDENTIAL, {
+        payload: payload(),
+        collapseId: '7:12',
+      });
+      expect(sentCollapse(a.ios)).toBe(sentCollapse(b.ios));
+      await b.service.push(CREDENTIAL, {
+        payload: payload(),
+        collapseId: '7:13',
+      });
+      expect(
+        (b.ios.sendPrebuilt.mock.calls[1][0] as any).payload.encrypted
+          .collapseId,
+      ).not.toBe(sentCollapse(b.ios));
+    });
+
+    it('a device without a hub id is still scoped to its own registration', async () => {
+      const a = await build({ device: { hubId: null, id: 'dev-a' } });
+      const b = await build({ device: { hubId: null, id: 'dev-b' } });
+      await a.service.push(CREDENTIAL, {
+        payload: payload(),
+        collapseId: '1:2',
+      });
+      await b.service.push(CREDENTIAL, {
+        payload: payload(),
+        collapseId: '1:2',
+      });
+      expect(sentCollapse(a.ios)).not.toBe(sentCollapse(b.ios));
+    });
+
+    it('is ignored on the widget lane', async () => {
+      const { service, ios } = await build({
+        device: { widgetToken: 'ab'.repeat(32) },
+      });
+      await service.push(CREDENTIAL, {
+        payload: { aps: { 'content-changed': true } },
+        pushType: 'widgets',
+        collapseId: '1:2',
+      });
+      expect(
+        (ios.sendPrebuilt.mock.calls[0][0] as any).payload.encrypted.collapseId,
+      ).toBeUndefined();
+    });
+
+    it('is ignored on the call lane', async () => {
+      const { service, ios } = await build({
+        device: { voipToken: 'cd'.repeat(32) },
+      });
+      await service.push(CREDENTIAL, {
+        payload: { e: 'envelope', n: 'call-1', f: 'fp-1' },
+        pushType: 'voip',
+        collapseId: '1:2',
+      });
+      expect(
+        (ios.sendPrebuilt.mock.calls[0][0] as any).payload.encrypted.collapseId,
+      ).toBeUndefined();
+    });
+  });
+
   it('sends to the stored token and topic only (credential-only targeting)', async () => {
     const { service, ios, devices } = await build();
     await expect(

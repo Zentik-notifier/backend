@@ -9,6 +9,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { createHash } from 'crypto';
 import { Repository } from 'typeorm';
 import { ExternalPlatform } from '../notifications/dto/external-notify.dto';
 import type { ExternalNotifyRequestIosDto } from '../notifications/dto/external-notify.dto';
@@ -88,6 +89,24 @@ export function apnsFailureReason(result: SendResult): string | null {
 const FAILURE_REASON_MAX = 64;
 const RATE_LIMITED_REASON = 'rate-limited';
 const RATE_LIMITED_WRITE_INTERVAL_MS = 60_000;
+
+/**
+ * What APNs sees as `apns-collapse-id`. APNs collapses per app and device token, and two hubs paired
+ * with one phone both build ids from small integers, so a raw id would let one hub's push replace the
+ * other's. The id is a fixed-length hash of the sending registration (the hub id stored for the
+ * credential that authenticated this request, else the registration itself) and the hub's id: stable
+ * for the same pair, 43 characters (within APNs' 64 bytes), and never taken from the payload.
+ */
+export function scopedCollapseId(
+  device: Pick<RelayDevice, 'id' | 'hubId'>,
+  collapseId: string | undefined,
+): string | undefined {
+  if (collapseId === undefined) return undefined;
+  const sender = device.hubId ?? `device:${device.id}`;
+  return createHash('sha256')
+    .update(`${sender}\u0000${collapseId}`)
+    .digest('base64url');
+}
 
 @Injectable()
 export class RelayPushService {
@@ -181,7 +200,7 @@ export class RelayPushService {
                 // R0 (planning#1242): both stay undefined for a hub that sends none, which is
                 // exactly what an alert push has always been.
                 expiry: dto.expiration,
-                collapseId: dto.collapseId,
+                collapseId: scopedCollapseId(device, dto.collapseId),
               }
             : {
                 payload: dto.payload,
