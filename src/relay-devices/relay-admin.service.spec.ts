@@ -18,6 +18,33 @@ async function build() {
     }),
   };
   (hubs as any).find = async () => hubs.rows;
+  // GROUP BY hubId, status over the fake rows (the real statement runs in relay-retention.pg.spec.ts).
+  const chain = {
+    select: () => chain,
+    addSelect: () => chain,
+    where: () => chain,
+    groupBy: () => chain,
+    addGroupBy: () => chain,
+    getRawMany: async () => {
+      const groups = new Map<
+        string,
+        { hubId: string; status: string; count: string }
+      >();
+      for (const d of devices.rows) {
+        if (d.hubId === null) continue;
+        const key = `${d.hubId}|${d.status}`;
+        const group = groups.get(key) ?? {
+          hubId: d.hubId,
+          status: d.status,
+          count: '0',
+        };
+        group.count = String(Number(group.count) + 1);
+        groups.set(key, group);
+      }
+      return [...groups.values()];
+    },
+  };
+  (devices as any).createQueryBuilder = () => chain;
   const limits = new RelayLimitsService(
     devices as any,
     {
@@ -179,5 +206,68 @@ describe('RelayAdminService', () => {
     await expect(
       service.getDevice('22222222-2222-4222-8222-222222222222'),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('lists hubs with active, gone and revoked counts apart, keeping the older fields', async () => {
+    const { service, devices } = await build();
+    let n = 0;
+    const add = (over: Partial<RelayDevice>) => {
+      n += 1;
+      devices.rows.push(
+        makeDevice({ id: `33333333-3333-4333-8333-${n}`, ...over }),
+      );
+    };
+    add({ status: 'revoked' });
+    add({ status: 'revoked' });
+    add({ status: 'gone' });
+    add({ status: 'active', hubId: 'hub-0000002' });
+    add({ status: 'active', hubId: null });
+
+    expect(await service.listHubs()).toEqual([
+      expect.objectContaining({
+        hubId: 'hub-0000001',
+        deviceCount: 4,
+        activeDeviceCount: 1,
+        goneDeviceCount: 1,
+        revokedDeviceCount: 2,
+      }),
+      expect.objectContaining({
+        hubId: 'hub-0000002',
+        deviceCount: 1,
+        activeDeviceCount: 1,
+        goneDeviceCount: 0,
+        revokedDeviceCount: 0,
+      }),
+    ]);
+  });
+
+  it('keeps a blocked hub in the list when it has no device left', async () => {
+    const { service, devices } = await build();
+    await service.setHub('hub-0000009', { blocked: true });
+    devices.rows = [];
+
+    expect(await service.listHubs()).toEqual([
+      expect.objectContaining({
+        hubId: 'hub-0000009',
+        blocked: true,
+        deviceCount: 0,
+        activeDeviceCount: 0,
+        goneDeviceCount: 0,
+        revokedDeviceCount: 0,
+      }),
+    ]);
+  });
+
+  it('setHub answers with the same split counts as the list', async () => {
+    const { service, devices } = await build();
+    devices.rows.push(
+      makeDevice({ id: '33333333-3333-4333-8333-9', status: 'revoked' }),
+    );
+    expect(await service.setHub('hub-0000001', { note: 'n' })).toMatchObject({
+      deviceCount: 2,
+      activeDeviceCount: 1,
+      goneDeviceCount: 0,
+      revokedDeviceCount: 1,
+    });
   });
 });

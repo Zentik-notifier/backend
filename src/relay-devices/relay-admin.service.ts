@@ -70,9 +70,22 @@ export interface RelayHubAdminView {
   limitDaily: number | null;
   limitMonthly: number | null;
   note: string | null;
+  /** Every stored device of the hub, whatever its status. */
   deviceCount: number;
   activeDeviceCount: number;
+  /** Dropped by APNs; the phone revives it with a fresh token. */
+  goneDeviceCount: number;
+  /** Revoked and not yet deleted by the retention cleanup. */
+  revokedDeviceCount: number;
 }
+
+interface RelayHubCounts {
+  active: number;
+  gone: number;
+  revoked: number;
+}
+
+const NO_DEVICES: RelayHubCounts = { active: 0, gone: 0, revoked: 0 };
 
 const MAX_PAGE_SIZE = 200;
 
@@ -182,39 +195,49 @@ export class RelayAdminService {
   }
 
   async listHubs(): Promise<RelayHubAdminView[]> {
-    const counts = await this.devices
-      .createQueryBuilder('d')
-      .select('d.hubId', 'hubId')
-      .addSelect('COUNT(*)', 'total')
-      .addSelect(
-        `SUM(CASE WHEN d.status = 'active' THEN 1 ELSE 0 END)`,
-        'active',
-      )
-      .where('d.hubId IS NOT NULL')
-      .groupBy('d.hubId')
-      .getRawMany<{ hubId: string; total: string; active: string }>();
+    const countsByHub = await this.countsByHub();
     const policies = await this.hubs.find();
     const policyByHub = new Map(policies.map((p) => [p.hubId, p]));
 
     const views = new Map<string, RelayHubAdminView>();
-    for (const row of counts) {
-      views.set(
-        row.hubId,
-        this.hubView(row.hubId, policyByHub.get(row.hubId), {
-          total: Number(row.total),
-          active: Number(row.active),
-        }),
-      );
+    for (const [hubId, counts] of countsByHub) {
+      views.set(hubId, this.hubView(hubId, policyByHub.get(hubId), counts));
     }
+    // A hub with a policy and no device left (all deleted) stays listed, blocked or not.
     for (const policy of policies) {
       if (!views.has(policy.hubId)) {
-        views.set(
-          policy.hubId,
-          this.hubView(policy.hubId, policy, { total: 0, active: 0 }),
-        );
+        views.set(policy.hubId, this.hubView(policy.hubId, policy, NO_DEVICES));
       }
     }
     return [...views.values()].sort((a, b) => a.hubId.localeCompare(b.hubId));
+  }
+
+  /** Devices per hub and status, one grouped read; `hubId` narrows it to one hub. */
+  private async countsByHub(
+    hubId?: string,
+  ): Promise<Map<string, RelayHubCounts>> {
+    const query = this.devices
+      .createQueryBuilder('d')
+      .select('d.hubId', 'hubId')
+      .addSelect('d.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .where(hubId === undefined ? 'd.hubId IS NOT NULL' : 'd.hubId = :hubId', {
+        hubId,
+      })
+      .groupBy('d.hubId')
+      .addGroupBy('d.status');
+    const rows = await query.getRawMany<{
+      hubId: string;
+      status: RelayDeviceStatus;
+      count: string;
+    }>();
+    const byHub = new Map<string, RelayHubCounts>();
+    for (const row of rows) {
+      const counts = byHub.get(row.hubId) ?? { ...NO_DEVICES };
+      counts[row.status] += Number(row.count);
+      byHub.set(row.hubId, counts);
+    }
+    return byHub;
   }
 
   /** Block or limit a whole hub; a block only stops sends, devices stay intact. */
@@ -235,17 +258,14 @@ export class RelayAdminService {
       ...(dto.note !== undefined ? { note: dto.note } : {}),
     });
     const saved = await this.hubs.save(next);
-    const [total, active] = await Promise.all([
-      this.devices.count({ where: { hubId } }),
-      this.devices.count({ where: { hubId, status: 'active' } }),
-    ]);
-    return this.hubView(hubId, saved, { total, active });
+    const counts = (await this.countsByHub(hubId)).get(hubId) ?? NO_DEVICES;
+    return this.hubView(hubId, saved, counts);
   }
 
   private hubView(
     hubId: string,
     policy: RelayHub | undefined,
-    counts: { total: number; active: number },
+    counts: RelayHubCounts,
   ): RelayHubAdminView {
     return {
       hubId,
@@ -254,8 +274,10 @@ export class RelayAdminService {
       limitDaily: policy?.limitDaily ?? null,
       limitMonthly: policy?.limitMonthly ?? null,
       note: policy?.note ?? null,
-      deviceCount: counts.total,
+      deviceCount: counts.active + counts.gone + counts.revoked,
       activeDeviceCount: counts.active,
+      goneDeviceCount: counts.gone,
+      revokedDeviceCount: counts.revoked,
     };
   }
 
