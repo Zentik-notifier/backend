@@ -13,6 +13,7 @@ import { RelayAdminService } from './relay-admin.service';
 import { RelayChallenge } from './relay-challenge.entity';
 import { RelayChallengeScheduler } from './relay-challenge.scheduler';
 import { RelayDevice } from './relay-device.entity';
+import { RelayDeviceRetentionScheduler } from './relay-device-retention.scheduler';
 import { RelayDevicesController } from './relay-devices.controller';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayFeatureGuard } from './relay-feature.guard';
@@ -36,6 +37,7 @@ import { RelayPushService } from './relay-push.service';
     RelayAdminService,
     RelayFeatureGuard,
     RelayChallengeScheduler,
+    RelayDeviceRetentionScheduler,
     { provide: APP_ATTEST_VERIFIER, useClass: NodeAppAttestVerifier },
   ],
 })

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ServerSettingType } from '../entities/server-setting.entity';
@@ -451,5 +452,116 @@ describe('RelayDevicesService assertions and revoke', () => {
     const [, info] = events.trackRelayDeviceGone.mock.calls[0];
     expect(info.by).toBe('apns-gone');
     expect(JSON.stringify(info)).not.toContain(device.apnsToken);
+  });
+});
+
+describe('RelayDevicesService.purgeRevokedDevices', () => {
+  const NOW = new Date('2026-12-23T12:00:00Z');
+  const daysAgo = (days: number) =>
+    new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
+  let seq = 0;
+  const row = (over: Partial<RelayDevice>) => {
+    seq += 1;
+    return makeDevice({
+      id: `22222222-2222-4222-8222-${String(seq).padStart(12, '0')}`,
+      attestKeyId: `key-${seq}`,
+      credentialHash: `hash-${seq}`,
+      ...over,
+    });
+  };
+
+  it('deletes only devices revoked more than 30 days ago', async () => {
+    const { service, devices, events } = build();
+    const old = row({ status: 'revoked', revokedAt: daysAgo(31) });
+    const keep = [
+      row({ status: 'revoked', revokedAt: daysAgo(29) }),
+      row({ status: 'active' }),
+      // APNs dropped the token: `gone` carries a date too and is never deleted.
+      row({ status: 'gone', revokedAt: daysAgo(90) }),
+      // Gone, then revived by a fresh token: active again, the old date stays on the row.
+      row({ status: 'active', revokedAt: daysAgo(90) }),
+      // Revoked with no date: its age is unknown, so it is not old.
+      row({ status: 'revoked', revokedAt: null }),
+    ];
+    devices.rows = [old, ...keep];
+
+    const result = await service.purgeRevokedDevices(NOW);
+
+    expect(result).toMatchObject({ deleted: 1, undated: 1 });
+    expect(devices.rows.map((d) => d.id)).toEqual(keep.map((d) => d.id));
+    // No event is written: the per-day event counts are history and stay as they were.
+    for (const track of Object.values(events)) {
+      expect(track).not.toHaveBeenCalled();
+    }
+  });
+
+  it('keeps a device revoked exactly 30 days ago and deletes it a moment later', async () => {
+    const { service, devices } = build();
+    devices.rows = [row({ status: 'revoked', revokedAt: daysAgo(30) })];
+    expect((await service.purgeRevokedDevices(NOW)).deleted).toBe(0);
+    expect(
+      (await service.purgeRevokedDevices(new Date(NOW.getTime() + 1))).deleted,
+    ).toBe(1);
+  });
+
+  it('works in bounded batches and leaves the rest for the next run', async () => {
+    const { service, devices } = build();
+    devices.rows = Array.from({ length: 5 }, () =>
+      row({ status: 'revoked', revokedAt: daysAgo(40) }),
+    );
+    const find = jest.spyOn(devices, 'find');
+
+    const first = await service.purgeRevokedDevices(NOW, {
+      batchSize: 2,
+      maxBatches: 2,
+    });
+
+    expect(first.deleted).toBe(4);
+    expect(devices.rows).toHaveLength(1);
+    expect(find).toHaveBeenCalledTimes(2);
+    expect(find.mock.calls[0][0]).toMatchObject({ take: 2 });
+    const second = await service.purgeRevokedDevices(NOW, {
+      batchSize: 2,
+      maxBatches: 2,
+    });
+    expect(second.deleted).toBe(1);
+  });
+
+  it('a deleted device is unknown afterwards: revoke, update and rotate answer 404', async () => {
+    const { service, devices } = build();
+    const gone = row({ status: 'revoked', revokedAt: daysAgo(45) });
+    devices.rows = [gone];
+    await service.purgeRevokedDevices(NOW);
+
+    const ctx = {
+      method: 'DELETE',
+      path: `/api/v1/relay/devices/${gone.id}`,
+      challenge: CHALLENGE,
+      assertion: 'YXNzZXJ0',
+    };
+    // The hub's retried revoke: 404 is a final answer for its client.
+    await expect(
+      service.revoke(gone.id, { ...ctx, bearer: 'rdc_whatever' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.updateToken(gone.id, { apnsToken: TOKEN }, ctx),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.rotateCredential(gone.id, ctx)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('a blocked hub stays blocked when its last device is deleted', async () => {
+    const { service, devices, hubs } = build();
+    hubs.rows.push({ hubId: 'hub-0000001', blocked: true } as RelayHub);
+    devices.rows = [row({ status: 'revoked', revokedAt: daysAgo(45) })];
+
+    await service.purgeRevokedDevices(NOW);
+
+    expect(devices.rows).toHaveLength(0);
+    expect(hubs.rows).toHaveLength(1);
+    await expect(
+      service.register(registerDto(), '1.2.3.4'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

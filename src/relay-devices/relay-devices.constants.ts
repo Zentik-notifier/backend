@@ -83,3 +83,12 @@ export type RelayTokenKind = (typeof RELAY_TOKEN_KINDS)[number];
 
 /** Longest client app version string stored. */
 export const RELAY_APP_VERSION_MAX = 60;
+
+/**
+ * How long a revoked device stays in the table before the cleanup deletes it.
+ * Counted from `revokedAt`; a row that is active, gone or has no date is never deleted.
+ */
+export const RELAY_REVOKED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+/** One cleanup run deletes at most batch size x batches rows; the rest waits for the next run. */
+export const RELAY_PURGE_BATCH_SIZE = 500;
+export const RELAY_PURGE_MAX_BATCHES = 20;

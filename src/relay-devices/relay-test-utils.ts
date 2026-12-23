@@ -1,3 +1,4 @@
+import { FindOperator } from 'typeorm';
 import { RelayChallenge } from './relay-challenge.entity';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
@@ -28,7 +29,27 @@ export class FakeRepo<T extends Row> {
   }
 
   private matches(row: T, where: Row): boolean {
-    return Object.entries(where).every(([k, v]) => row[k] === v);
+    return Object.entries(where).every(([k, v]) =>
+      v instanceof FindOperator ? this.operator(row[k], v) : row[k] === v,
+    );
+  }
+
+  /** The three operators the relay code uses; SQL semantics for NULL. */
+  private operator(actual: unknown, op: FindOperator<unknown>): boolean {
+    switch (op.type) {
+      case 'isNull':
+        return actual === null || actual === undefined;
+      case 'in':
+        return (op.value as unknown[]).includes(actual);
+      case 'lessThan':
+        return (
+          actual !== null &&
+          actual !== undefined &&
+          (actual as Date) < (op.value as Date)
+        );
+      default:
+        throw new Error(`FakeRepo: operator ${op.type} is not emulated`);
+    }
   }
 
   async findOne(opts: { where: Row }): Promise<T | null> {
@@ -79,8 +100,17 @@ export class FakeRepo<T extends Row> {
     return [[{ id }], 1];
   }
 
-  async find(_opts?: { where?: Row }): Promise<T[]> {
-    return this.rows;
+  async find(opts?: { where?: Row; take?: number }): Promise<T[]> {
+    const rows = opts?.where
+      ? this.rows.filter((r) => this.matches(r, opts.where as Row))
+      : this.rows;
+    return opts?.take === undefined ? rows : rows.slice(0, opts.take);
+  }
+
+  async delete(where: Row): Promise<{ affected: number }> {
+    const before = this.rows.length;
+    this.rows = this.rows.filter((r) => !this.matches(r, where));
+    return { affected: before - this.rows.length };
   }
 
   async count(opts: { where: Row }): Promise<number> {

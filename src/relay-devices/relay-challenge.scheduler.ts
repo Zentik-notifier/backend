@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { RelayDevicesService } from './relay-devices.service';
 
-/** Drops expired single-use challenges. It never touches devices. */
+/** Drops expired single-use challenges. Devices are `RelayDeviceRetentionScheduler`'s. */
 @Injectable()
 export class RelayChallengeScheduler {
   private readonly logger = new Logger(RelayChallengeScheduler.name);

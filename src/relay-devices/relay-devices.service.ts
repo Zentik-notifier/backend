@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
-import { MoreThan, Repository } from 'typeorm';
+import { In, IsNull, LessThan, MoreThan, Repository } from 'typeorm';
 import { ServerSettingType } from '../entities/server-setting.entity';
 import {
   EventTrackingService,
@@ -39,6 +39,9 @@ import {
   RELAY_CHALLENGE_TTL_MS,
   RELAY_ENVIRONMENT,
   RELAY_PLATFORM_IOS,
+  RELAY_PURGE_BATCH_SIZE,
+  RELAY_PURGE_MAX_BATCHES,
+  RELAY_REVOKED_RETENTION_MS,
   RelayRevokeSource,
 } from './relay-devices.constants';
 import { RelayDevice } from './relay-device.entity';
@@ -81,6 +84,19 @@ export interface RelayTokenPatch {
   appVersion?: string;
 }
 
+/** Bounds of one cleanup run; the defaults are the constants. */
+export interface RelayPurgeBounds {
+  batchSize: number;
+  maxBatches: number;
+}
+
+export interface RelayPurgeResult {
+  /** Rows deleted by this run. */
+  deleted: number;
+  /** Revoked rows without `revokedAt`: their age is unknown, so they are kept. */
+  undated: number;
+}
+
 @Injectable()
 export class RelayDevicesService {
   private readonly logger = new Logger(RelayDevicesService.name);
@@ -118,6 +134,47 @@ export class RelayDevicesService {
       .where('"expiresAt" < :now', { now })
       .execute();
     return res.affected ?? 0;
+  }
+
+  /**
+   * Deletes devices revoked more than `RELAY_REVOKED_RETENTION_MS` ago, in
+   * bounded batches. Only `status = 'revoked'` with a `revokedAt` older than the
+   * cutoff qualifies: `gone` also carries a `revokedAt`, and a gone device
+   * revived by a fresh token is active again with the old date still on it.
+   * Nothing else points at a device row (events keep the id as plain text), so
+   * a deleted id is simply unknown afterwards: 404 on its routes, 401 for its
+   * credential. Hub policies live in `relay_hubs` and are not touched.
+   */
+  async purgeRevokedDevices(
+    now: Date = new Date(),
+    bounds: RelayPurgeBounds = {
+      batchSize: RELAY_PURGE_BATCH_SIZE,
+      maxBatches: RELAY_PURGE_MAX_BATCHES,
+    },
+  ): Promise<RelayPurgeResult> {
+    const cutoff = new Date(now.getTime() - RELAY_REVOKED_RETENTION_MS);
+    const expired = { status: 'revoked' as const, revokedAt: LessThan(cutoff) };
+    let deleted = 0;
+    for (let batch = 0; batch < bounds.maxBatches; batch++) {
+      const rows = await this.devices.find({
+        select: { id: true },
+        where: expired,
+        order: { revokedAt: 'ASC' },
+        take: bounds.batchSize,
+      });
+      if (rows.length === 0) break;
+      // The condition is repeated on the delete: a row that changed since the read stays.
+      const res = await this.devices.delete({
+        ...expired,
+        id: In(rows.map((r) => r.id)),
+      });
+      deleted += res.affected ?? 0;
+      if (rows.length < bounds.batchSize) break;
+    }
+    const undated = await this.devices.count({
+      where: { status: 'revoked', revokedAt: IsNull() },
+    });
+    return { deleted, undated };
   }
 
   /** Single use: a challenge that was seen once is gone, valid or not. */
