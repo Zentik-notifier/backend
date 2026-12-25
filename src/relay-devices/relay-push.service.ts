@@ -63,7 +63,13 @@ type PushLane =
       event: RelayLiveActivityEvent;
       activityId: string;
     }
-  | { kind: 'refused'; label: string; refusal: string };
+  | {
+      kind: 'refused';
+      label: string;
+      refusal: string;
+      /** Seconds: the refusal is an expected state that passes, not a fault. */
+      retryAfter?: number;
+    };
 
 type SendableLane = Exclude<PushLane, { kind: 'refused' }>;
 
@@ -216,6 +222,12 @@ export class RelayPushService {
         : this.laneOf(device, dto);
     if (lane.kind === 'refused') {
       // Refused before the limiter: a push that cannot be sent costs no budget.
+      if (lane.retryAfter !== undefined) {
+        throw new UnprocessableEntityException({
+          status: lane.refusal,
+          retryAfter: lane.retryAfter,
+        });
+      }
       this.logger.warn(
         `relay ${lane.label} push refused for device ${device.id}: ${lane.refusal}`,
       );
@@ -245,18 +257,22 @@ export class RelayPushService {
     };
 
     // The row first: the phone may report the update token before APNs has answered us.
-    if (lane.kind === 'live' && lane.event === 'start') {
-      await this.activities.open(device.id, lane.activityId);
-    }
+    const isStart = lane.kind === 'live' && lane.event === 'start';
+    const opened =
+      isStart && (await this.activities.open(device.id, lane.activityId));
     const result = await this.ios.sendPrebuilt(request);
     if (result.success) {
       if (lane.kind !== 'live') return { status: 'sent' };
       if (lane.event === 'end') {
         await this.activities.drop(device.id, lane.activityId);
       }
+      if (isStart && !opened) {
+        await this.activities.renew(device.id, lane.activityId);
+      }
       return { status: 'sent', activityId: lane.activityId };
     }
-    if (lane.kind === 'live' && lane.event === 'start') {
+    // Only the row this start made: a repeat that fails leaves the running activity as it was.
+    if (opened && lane.kind === 'live') {
       await this.activities.drop(device.id, lane.activityId);
     }
 
@@ -351,7 +367,8 @@ export class RelayPushService {
   /**
    * A start goes to the device's push-to-start token, an update or an end to the token of the
    * activity it names. `activity-pending` is the named answer for "started, but the phone has not
-   * reported its token yet": the hub keeps the latest state and asks again. `no-activity` is final.
+   * reported its token yet": the hub keeps the latest state and asks again after `retryAfter` seconds.
+   * `no-activity` is final.
    */
   private async liveLaneOf(
     device: RelayDevice,
@@ -384,19 +401,31 @@ export class RelayPushService {
         activityId: dto.activityId,
       };
     }
-    return refused(
-      known.kind === 'pending' ? 'activity-pending' : 'no-activity',
-    );
+    return known.kind === 'pending'
+      ? {
+          kind: 'refused',
+          label: 'liveactivity',
+          refusal: 'activity-pending',
+          retryAfter: known.retryAfter,
+        }
+      : refused('no-activity');
   }
 
-  /** The bucket a lane spends: alert and call pushes the call budget, walkie, widget and Live Activity their own. */
+  /**
+   * The bucket a lane spends: alert and call pushes the call budget, walkie, widget and Live Activity
+   * their own. A Live Activity start shows a readable alert, so it spends the call budget as well, and
+   * its own bucket first: a hub that repeats a start in a loop cannot use up the doorbell's caps.
+   */
   private async consumeFor(
     lane: SendableLane,
     device: RelayDevice,
     hub: RelayHub | null,
   ): Promise<RelayLimitDecision> {
     if (lane.kind === 'live') {
-      return this.limits.consumeLiveActivity(device);
+      const own = this.limits.consumeLiveActivity(device);
+      return own.allowed && lane.event === 'start'
+        ? this.limits.consume(device, hub)
+        : own;
     }
     if (lane.kind === 'special' && lane.tokenKind === 'widgets') {
       return this.limits.consumeWidget(device);

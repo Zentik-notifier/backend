@@ -14,10 +14,15 @@ const COMMON_KEYS = [
   'content-state',
   'stale-date',
   'relevance-score',
-  'alert',
 ];
 const EVENT_KEYS: Record<RelayLiveActivityEvent, readonly string[]> = {
-  start: [...COMMON_KEYS, 'attributes-type', 'attributes', 'input-push-token'],
+  start: [
+    ...COMMON_KEYS,
+    'alert',
+    'attributes-type',
+    'attributes',
+    'input-push-token',
+  ],
   update: COMMON_KEYS,
   end: [...COMMON_KEYS, 'dismissal-date'],
 };
@@ -87,8 +92,9 @@ function validateSealed(name: string, value: unknown, errors: string[]): void {
 
 /**
  * An ActivityKit payload (planning#1596): nothing at the root but `aps`, and in it only the system's
- * own fields, a neutral alert without a sound, and sealed `{v, f, e}` content. The start is the one
- * event that names a type and asks for an update token; Apple refuses it without an alert.
+ * own fields and sealed `{v, f, e}` content. The start is the one event that names a type and asks for
+ * an update token. It is also the only one with an alert, neutral and without a sound: Apple refuses a
+ * start without it, and an alert on an update would be readable text outside the caps of the alerts.
  */
 export function validateLiveActivityPayload(
   payload: unknown,
@@ -147,8 +153,8 @@ export function validateLiveActivityPayload(
     );
   }
   validateSealed('content-state', aps['content-state'], errors);
-  if (event === 'start' || 'alert' in aps) validateAlert(aps.alert, errors);
   if (event === 'start') {
+    validateAlert(aps.alert, errors);
     const type = aps['attributes-type'];
     if (typeof type !== 'string' || !ATTRIBUTES_TYPE.test(type)) {
       errors.push('aps.attributes-type must be a type name');

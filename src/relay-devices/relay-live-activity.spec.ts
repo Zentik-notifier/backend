@@ -1,8 +1,10 @@
+import { Logger } from '@nestjs/common';
 import { hashRelayCredential } from './relay-credential.util';
 import { RelayDevice } from './relay-device.entity';
 import {
   RELAY_LIVE_ACTIVITY_BURST,
   RELAY_LIVE_ACTIVITY_MAX_PER_DEVICE,
+  RELAY_LIVE_ACTIVITY_PENDING_RETRY_S,
   RELAY_LIVE_ACTIVITY_REFILL_MS,
   RELAY_LIVE_ACTIVITY_TTL_MS,
 } from './relay-devices.constants';
@@ -35,7 +37,8 @@ const updateAps = (event: 'update' | 'end' = 'update') => ({
   event,
   'content-state': sealed('Y29udGVudDI='),
 });
-const ACTIVITY = liveActivityIdOf('YXR0cmlidXRlcw==');
+// A literal: the phone and the hub derive the same id, and pin the same pair.
+const ACTIVITY = 'D35pKmrZJSEJZkAQwEIsHIoik8CkiydTMRuBHyFzE1Y';
 
 const start = (): RelayPushDto => ({
   payload: { aps: startAps() },
@@ -141,6 +144,8 @@ describe('liveactivity payload', () => {
     ['an unknown event', { ...updateAps(), event: 'pause' }],
     ['a timestamp in milliseconds text', { ...updateAps(), timestamp: '1' }],
     ['another aps key', { ...updateAps(), badge: 1 }],
+    ['an alert on an update', { ...updateAps(), alert: { title: 'x' } }],
+    ['an alert on an end', { ...updateAps('end'), alert: { title: 'x' } }],
   ])('refuses %s', (_name, aps) => {
     expect(problems(aps)).not.toEqual([]);
   });
@@ -155,7 +160,7 @@ describe('liveactivity payload', () => {
 
 describe('liveactivity push', () => {
   it('a start goes to the start token, on its own topic, and answers the activity id', async () => {
-    const { service, send, activityRows, devices } = await build();
+    const { service, send, activities, activityRows, devices } = await build();
     await expect(service.push(CREDENTIAL, start())).resolves.toEqual({
       status: 'sent',
       activityId: ACTIVITY,
@@ -170,8 +175,117 @@ describe('liveactivity push', () => {
     expect(activityRows.rows).toMatchObject([
       { deviceId: DEVICE_ID, activityId: ACTIVITY, token: null },
     ]);
-    // the alert and call budget is untouched
-    expect(devices.rows[0].pushCount).toBe(0);
+    // Its alert is readable, so it counts as one; an update shows nothing and does not.
+    expect(devices.rows[0].pushCount).toBe(1);
+    await activities.setToken(DEVICE_ID, ACTIVITY, UPDATE_TOKEN);
+    await service.push(CREDENTIAL, update());
+    expect(devices.rows[0].pushCount).toBe(1);
+  });
+
+  it.each([
+    ['burst', { limitBurst: 1 }],
+    ['daily', { limitDaily: 1 }],
+    ['monthly', { limitMonthly: 1 }],
+  ])(
+    'a start obeys the %s cap of the alerts, and shares it with them',
+    async (scope, cap) => {
+      const alert = {
+        payload: {
+          aps: { alert: { title: 'Activity' }, 'mutable-content': 1 },
+          e: 'envelope',
+        },
+      };
+      const refused = {
+        status: 429,
+        response: { status: 'rate-limited', scope },
+      };
+      const { service, send, activities, activityRows } = await build(cap);
+      await service.push(CREDENTIAL, start());
+      await expect(service.push(CREDENTIAL, start())).rejects.toMatchObject(
+        refused,
+      );
+      await expect(service.push(CREDENTIAL, alert)).rejects.toMatchObject(
+        refused,
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(activityRows.rows).toHaveLength(1);
+      // An update shows no alert: the caps do not stop it.
+      await activities.setToken(DEVICE_ID, ACTIVITY, UPDATE_TOKEN);
+      await expect(service.push(CREDENTIAL, update())).resolves.toMatchObject({
+        status: 'sent',
+      });
+    },
+  );
+
+  it('starts refused by their own bucket do not eat the budget of the alerts', async () => {
+    const { service, devices } = await build();
+    for (let i = 0; i < RELAY_LIVE_ACTIVITY_BURST; i++) {
+      await service.push(CREDENTIAL, start());
+    }
+    await expect(service.push(CREDENTIAL, start())).rejects.toMatchObject({
+      response: { scope: 'live-activity' },
+    });
+    expect(devices.rows[0].pushCount).toBe(RELAY_LIVE_ACTIVITY_BURST);
+  });
+
+  it('a repeated start keeps the running activity when APNs refuses it', async () => {
+    const { service, send, activities, activityRows } = await build();
+    await service.push(CREDENTIAL, start());
+    await activities.setToken(DEVICE_ID, ACTIVITY, UPDATE_TOKEN);
+    const before = { ...activityRows.rows[0] };
+    for (const answer of [
+      failure(503, 'ServiceUnavailable'),
+      failure(410, 'Unregistered'),
+    ]) {
+      send.mockResolvedValueOnce(answer);
+      await expect(service.push(CREDENTIAL, start())).rejects.toMatchObject({
+        status: expect.any(Number),
+      });
+      expect(activityRows.rows).toEqual([before]);
+    }
+  });
+
+  it('a repeated start APNs took keeps the token and lives its own 12 hours', async () => {
+    const { service, activities, activityRows } = await build();
+    const earlier = new Date(Date.now() - RELAY_LIVE_ACTIVITY_TTL_MS / 2);
+    await activities.setToken(DEVICE_ID, ACTIVITY, UPDATE_TOKEN, earlier);
+    await service.push(CREDENTIAL, start());
+    expect(activityRows.rows).toHaveLength(1);
+    expect(activityRows.rows[0].token).toBe(UPDATE_TOKEN);
+    expect(activityRows.rows[0].expiresAt.getTime()).toBeGreaterThan(
+      Date.now() + RELAY_LIVE_ACTIVITY_TTL_MS - 60_000,
+    );
+  });
+
+  it('a new start APNs refused leaves no row', async () => {
+    const { service, send, activityRows } = await build();
+    send.mockResolvedValueOnce(failure(503, 'ServiceUnavailable'));
+    await expect(service.push(CREDENTIAL, start())).rejects.toMatchObject({
+      status: 502,
+    });
+    expect(activityRows.rows).toEqual([]);
+  });
+
+  it('a pending activity is no warning, and says when to ask again', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    try {
+      const { service } = await build();
+      await service.push(CREDENTIAL, start());
+      await expect(service.push(CREDENTIAL, update())).rejects.toMatchObject({
+        status: 422,
+        response: {
+          status: 'activity-pending',
+          retryAfter: RELAY_LIVE_ACTIVITY_PENDING_RETRY_S.min,
+        },
+      });
+      expect(warn).not.toHaveBeenCalled();
+      await expect(
+        service.push(CREDENTIAL, { ...update(), activityId: 'x'.repeat(43) }),
+      ).rejects.toMatchObject({ response: { status: 'no-activity' } });
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('a token the phone reports while the start is still being sent is kept', async () => {
@@ -294,6 +408,24 @@ describe('liveactivity push', () => {
 });
 
 describe('relay live activity table', () => {
+  it('derives the id the phone and the hub derive', () => {
+    expect(liveActivityIdOf('YXR0cmlidXRlcw==')).toBe(ACTIVITY);
+  });
+
+  it('the longer an activity is pending, the later to ask again', async () => {
+    const { activities } = makeActivities();
+    await activities.open(DEVICE_ID, ACTIVITY, NOW);
+    const after = (seconds: number) =>
+      activities.lookup(
+        DEVICE_ID,
+        ACTIVITY,
+        new Date(NOW.getTime() + seconds * 1000),
+      );
+    expect(await after(0)).toEqual({ kind: 'pending', retryAfter: 5 });
+    expect(await after(60)).toEqual({ kind: 'pending', retryAfter: 60 });
+    expect(await after(3600)).toEqual({ kind: 'pending', retryAfter: 300 });
+  });
+
   it('a token gives nothing after 12 hours, and the cleanup deletes the row', async () => {
     const { activities, activityRows } = makeActivities();
     await activities.setToken(DEVICE_ID, ACTIVITY, UPDATE_TOKEN, NOW);

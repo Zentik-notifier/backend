@@ -322,8 +322,9 @@ export class RelayLimitsService {
   }
 
   /**
-   * The Live Activity bucket (planning#1596): progress must never spend the doorbell's or the
-   * alerts' budget, nor the widgets'. Same shape as the widget one, its own size.
+   * The Live Activity bucket (planning#1596): updates must never spend the doorbell's or the
+   * alerts' budget, nor the widgets'. Same shape as the widget one, its own size. A start, which
+   * shows an alert, also goes through `consume` (`RelayPushService.consumeFor`).
    */
   consumeLiveActivity(
     device: RelayDevice,

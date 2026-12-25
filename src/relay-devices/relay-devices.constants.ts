@@ -41,12 +41,20 @@ export const RELAY_WIDGET_REFILL_MS = 5 * 60 * 1000;
 export const RELAY_LIVE_ACTIVITY_TOPIC_SUFFIX = '.push-type.liveactivity';
 /**
  * The Live Activity bucket (planning#1596): a burst of 20, one token back every 2 minutes, per
- * device. A wash is 5-8 pushes and three runs may overlap; the alert and call budgets are not touched.
+ * device. A wash is 5-8 pushes and three runs may overlap; only a start also counts as an alert.
  */
 export const RELAY_LIVE_ACTIVITY_BURST = 20;
 export const RELAY_LIVE_ACTIVITY_REFILL_MS = 2 * 60 * 1000;
 /** The system keeps an activity 8 hours active and 4 more on the Lock Screen. */
 export const RELAY_LIVE_ACTIVITY_TTL_MS = 12 * 60 * 60 * 1000;
+/**
+ * Seconds to wait before asking again for a pending activity: as long as it has been pending already,
+ * within these bounds. A phone answers in seconds or, when the app may not run, not at all.
+ */
+export const RELAY_LIVE_ACTIVITY_PENDING_RETRY_S = {
+  min: 5,
+  max: 300,
+} as const;
 /** Activities remembered per device; the oldest makes room. */
 export const RELAY_LIVE_ACTIVITY_MAX_PER_DEVICE = 8;
 /** `liveActivityIdOf`: a SHA-256 in base64url. */

@@ -4,6 +4,7 @@ import { createHash } from 'crypto';
 import { LessThan, Repository } from 'typeorm';
 import {
   RELAY_LIVE_ACTIVITY_MAX_PER_DEVICE,
+  RELAY_LIVE_ACTIVITY_PENDING_RETRY_S,
   RELAY_LIVE_ACTIVITY_TTL_MS,
 } from './relay-devices.constants';
 import { RelayLiveActivity } from './relay-live-activity.entity';
@@ -11,8 +12,8 @@ import { RelayLiveActivity } from './relay-live-activity.entity';
 /** What the relay knows of an activity a hub wants to update. */
 export type RelayLiveActivityLookup =
   | { kind: 'ready'; token: string }
-  /** Started, but the phone has not reported its update token yet: ask again. */
-  | { kind: 'pending' }
+  /** Started, but the phone has not reported its update token yet: ask again after so many seconds. */
+  | { kind: 'pending'; retryAfter: number }
   /** Never started here, ended, dismissed on the phone, or past its 12 hours. */
   | { kind: 'unknown' };
 
@@ -32,12 +33,17 @@ export class RelayLiveActivitiesService {
     private readonly activities: Repository<RelayLiveActivity>,
   ) {}
 
-  /** Notes a start BEFORE it is sent: the phone may answer with the token at once. */
+  /**
+   * Notes a start BEFORE it is sent: the phone may answer with the token at once. False when the
+   * activity is already known: a repeated start leaves its row, and the running token in it, alone.
+   */
   async open(
     deviceId: string,
     activityId: string,
     now: Date = new Date(),
-  ): Promise<void> {
+  ): Promise<boolean> {
+    const known = await this.lookup(deviceId, activityId, now);
+    if (known.kind !== 'unknown') return false;
     await this.makeRoom(deviceId, activityId, now);
     await this.activities.save(
       this.activities.create({
@@ -46,6 +52,19 @@ export class RelayLiveActivitiesService {
         token: null,
         expiresAt: new Date(now.getTime() + RELAY_LIVE_ACTIVITY_TTL_MS),
       }),
+    );
+    return true;
+  }
+
+  /** A repeated start was sent: what it opened lives its own 12 hours. */
+  async renew(
+    deviceId: string,
+    activityId: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    await this.activities.update(
+      { deviceId, activityId },
+      { expiresAt: new Date(now.getTime() + RELAY_LIVE_ACTIVITY_TTL_MS) },
     );
   }
 
@@ -82,9 +101,14 @@ export class RelayLiveActivitiesService {
       where: { deviceId, activityId },
     });
     if (!row || row.expiresAt <= now) return { kind: 'unknown' };
-    return row.token
-      ? { kind: 'ready', token: row.token }
-      : { kind: 'pending' };
+    if (row.token) return { kind: 'ready', token: row.token };
+    const startedAt = row.expiresAt.getTime() - RELAY_LIVE_ACTIVITY_TTL_MS;
+    const { min, max } = RELAY_LIVE_ACTIVITY_PENDING_RETRY_S;
+    const pendingFor = Math.ceil((now.getTime() - startedAt) / 1000);
+    return {
+      kind: 'pending',
+      retryAfter: Math.min(max, Math.max(min, pendingFor)),
+    };
   }
 
   async drop(deviceId: string, activityId: string): Promise<void> {
