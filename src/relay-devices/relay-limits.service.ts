@@ -5,6 +5,8 @@ import { ServerSettingType } from '../entities/server-setting.entity';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
 import {
   RELAY_BURST_WINDOW_MS,
+  RELAY_LIVE_ACTIVITY_BURST,
+  RELAY_LIVE_ACTIVITY_REFILL_MS,
   RELAY_WIDGET_BURST,
   RELAY_WIDGET_REFILL_MS,
 } from './relay-devices.constants';
@@ -39,7 +41,21 @@ export interface RelayLimitsResolution {
   source: RelayLimitSources;
 }
 
-export type RelayLimitScope = 'burst' | 'daily' | 'monthly' | 'widget';
+export type RelayLimitScope =
+  | 'burst'
+  | 'daily'
+  | 'monthly'
+  | 'widget'
+  | 'live-activity';
+
+/** A token bucket that lives in memory, per process. */
+interface RelayBucketShape {
+  burst: number;
+  refillMs: number;
+  scope: RelayLimitScope;
+}
+
+type RelayBuckets = Map<string, { tokens: number; at: number }>;
 
 export type RelayLimitDecision =
   | { allowed: true }
@@ -85,10 +101,10 @@ export class RelayLimitsService {
   >();
 
   /** Widget reload tokens per device (in memory, per process). */
-  private readonly widgetBucket = new Map<
-    string,
-    { tokens: number; at: number }
-  >();
+  private readonly widgetBucket: RelayBuckets = new Map();
+
+  /** Live Activity tokens per device (in memory, per process). */
+  private readonly liveActivityBucket: RelayBuckets = new Map();
 
   constructor(
     @InjectRepository(RelayDevice)
@@ -298,27 +314,49 @@ export class RelayLimitsService {
     device: RelayDevice,
     now: Date = new Date(),
   ): RelayLimitDecision {
+    return this.takeFrom(this.widgetBucket, device.id, now, {
+      burst: RELAY_WIDGET_BURST,
+      refillMs: RELAY_WIDGET_REFILL_MS,
+      scope: 'widget',
+    });
+  }
+
+  /**
+   * The Live Activity bucket (planning#1596): progress must never spend the doorbell's or the
+   * alerts' budget, nor the widgets'. Same shape as the widget one, its own size.
+   */
+  consumeLiveActivity(
+    device: RelayDevice,
+    now: Date = new Date(),
+  ): RelayLimitDecision {
+    return this.takeFrom(this.liveActivityBucket, device.id, now, {
+      burst: RELAY_LIVE_ACTIVITY_BURST,
+      refillMs: RELAY_LIVE_ACTIVITY_REFILL_MS,
+      scope: 'live-activity',
+    });
+  }
+
+  private takeFrom(
+    buckets: RelayBuckets,
+    key: string,
+    now: Date,
+    { burst, refillMs, scope }: RelayBucketShape,
+  ): RelayLimitDecision {
     const at = now.getTime();
-    const bucket = this.widgetBucket.get(device.id);
+    const bucket = buckets.get(key);
     const elapsed = bucket ? Math.max(0, at - bucket.at) : 0;
     const refilled = bucket
-      ? Math.min(
-          RELAY_WIDGET_BURST,
-          bucket.tokens + elapsed / RELAY_WIDGET_REFILL_MS,
-        )
-      : RELAY_WIDGET_BURST;
+      ? Math.min(burst, bucket.tokens + elapsed / refillMs)
+      : burst;
     if (refilled < 1) {
-      this.widgetBucket.set(device.id, { tokens: refilled, at });
+      buckets.set(key, { tokens: refilled, at });
       return {
         allowed: false,
-        scope: 'widget',
-        retryAfter: Math.max(
-          1,
-          Math.ceil(((1 - refilled) * RELAY_WIDGET_REFILL_MS) / 1000),
-        ),
+        scope,
+        retryAfter: Math.max(1, Math.ceil(((1 - refilled) * refillMs) / 1000)),
       };
     }
-    this.widgetBucket.set(device.id, { tokens: refilled - 1, at });
+    buckets.set(key, { tokens: refilled - 1, at });
     return { allowed: true };
   }
 

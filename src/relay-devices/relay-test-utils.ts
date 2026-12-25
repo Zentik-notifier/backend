@@ -2,6 +2,8 @@ import { FindOperator } from 'typeorm';
 import { RelayChallenge } from './relay-challenge.entity';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
+import { RelayLiveActivitiesService } from './relay-live-activities.service';
+import { RelayLiveActivity } from './relay-live-activity.entity';
 
 type Row = Record<string, any>;
 
@@ -22,7 +24,9 @@ export class FakeRepo<T extends Row> {
       (entity as Row)[key] =
         `00000000-0000-4000-8000-${String(++this.seq).padStart(12, '0')}`;
     }
-    const at = this.rows.findIndex((r) => r[key] === entity[key]);
+    const at = this.rows.findIndex((r) =>
+      this.keys.every((k) => r[k] === entity[k]),
+    );
     if (at >= 0) this.rows[at] = entity;
     else this.rows.push(entity);
     return entity;
@@ -129,6 +133,7 @@ export function makeDevice(over: Partial<RelayDevice> = {}): RelayDevice {
     pushToTalkToken: null,
     watchVoipToken: null,
     widgetToken: null,
+    liveActivityStartToken: null,
     attestKeyId: 'key-1',
     attestPublicKey: 'PEM',
     attestCounter: 0,
@@ -157,6 +162,21 @@ export function makeDevice(over: Partial<RelayDevice> = {}): RelayDevice {
     revokedReason: null,
     createdIpHash: null,
     ...over,
+  };
+}
+
+/** The real activity service over an in-memory table. */
+export function makeActivities(): {
+  activities: RelayLiveActivitiesService;
+  activityRows: FakeRepo<RelayLiveActivity>;
+} {
+  const activityRows = new FakeRepo<RelayLiveActivity>([
+    'deviceId',
+    'activityId',
+  ]);
+  return {
+    activities: new RelayLiveActivitiesService(activityRows as any),
+    activityRows,
   };
 }
 

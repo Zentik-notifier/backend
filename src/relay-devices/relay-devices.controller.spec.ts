@@ -16,6 +16,8 @@ async function boot(enabled: boolean) {
     updateToken: jest.fn(),
     rotateCredential: jest.fn(),
     revoke: jest.fn(),
+    setActivityToken: jest.fn(async () => ({ status: 'active' })),
+    dropActivity: jest.fn(async () => ({ status: 'dropped' })),
   };
   const push = { push: jest.fn(async () => ({ status: 'sent' })) };
   const moduleRef = await Test.createTestingModule({
@@ -43,6 +45,8 @@ describe('RelayDevicesController feature flag', () => {
     ['patch', `/relay/devices/${ID}`],
     ['post', `/relay/devices/${ID}/credential`],
     ['delete', `/relay/devices/${ID}`],
+    ['put', `/relay/devices/${ID}/activities/${'a'.repeat(43)}`],
+    ['delete', `/relay/devices/${ID}/activities/${'a'.repeat(43)}`],
     ['post', '/relay/push'],
   ];
 
@@ -87,6 +91,35 @@ describe('RelayDevicesController feature flag', () => {
     expect(push.push).toHaveBeenCalledWith(
       credential,
       expect.objectContaining(body),
+    );
+    await app.close();
+  });
+
+  it('flag on: an activity token and its end reach the service with the signed path and body', async () => {
+    const { app, relay } = await boot(true);
+    const activity = 'a'.repeat(43);
+    const path = `/relay/devices/${ID}/activities/${activity}`;
+    const body = JSON.stringify({ token: 'ab'.repeat(32) });
+    await request(app.getHttpServer())
+      .put(path)
+      .set('Content-Type', 'application/json')
+      .send(body)
+      .expect(200);
+    expect(relay.setActivityToken).toHaveBeenCalledWith(
+      ID,
+      activity,
+      'ab'.repeat(32),
+      expect.objectContaining({
+        method: 'PUT',
+        path,
+        rawBody: Buffer.from(body),
+      }),
+    );
+    await request(app.getHttpServer()).delete(path).expect(200);
+    expect(relay.dropActivity).toHaveBeenCalledWith(
+      ID,
+      activity,
+      expect.objectContaining({ method: 'DELETE', path }),
     );
     await app.close();
   });

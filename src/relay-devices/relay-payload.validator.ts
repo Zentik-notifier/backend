@@ -7,6 +7,7 @@ import {
   RELAY_MAX_PAYLOAD_BYTES,
   RELAY_PUSH_TYPES,
 } from './relay-devices.constants';
+import { validateLiveActivityPayload } from './relay-live-activity.validator';
 
 const INTERRUPTION_LEVELS = ['passive', 'active', 'time-sensitive'];
 const MAX_THREAD_ID_LENGTH = 128;
@@ -147,6 +148,9 @@ export function validateRelayPayload(
   }
   if (pushType === 'widgets') {
     return validateWidgetsPayload(payload);
+  }
+  if (pushType === 'liveactivity') {
+    return validateLiveActivityPayload(payload, validateAlert);
   }
   const voip = pushType === 'voip' || pushType === 'pushtotalk';
   if (!isPlainObject(payload)) {

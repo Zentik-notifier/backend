@@ -4,7 +4,7 @@ import { hashRelayCredential } from './relay-credential.util';
 import { RelayPushDto } from './dto/relay-devices.dto';
 import { RelayPushService, scopedCollapseId } from './relay-push.service';
 import { validateRelayPayload } from './relay-payload.validator';
-import { FakeRepo, makeDevice } from './relay-test-utils';
+import { FakeRepo, makeActivities, makeDevice } from './relay-test-utils';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import type {
@@ -15,6 +15,7 @@ import { IOSPushService, SendResult } from '../notifications/ios-push.service';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayLimitsService } from './relay-limits.service';
+import { RelayLiveActivitiesService } from './relay-live-activities.service';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
 import { readFileSync } from 'node:fs';
@@ -67,6 +68,10 @@ async function build() {
         useValue: { isAllowedPushAppId: jest.fn(async () => true) },
       },
       { provide: IOSPushService, useValue: { sendPrebuilt } },
+      {
+        provide: RelayLiveActivitiesService,
+        useValue: makeActivities().activities,
+      },
     ],
   }).compile();
   return { service: module.get(RelayPushService), sendPrebuilt };

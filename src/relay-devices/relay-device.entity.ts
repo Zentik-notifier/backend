@@ -45,6 +45,10 @@ export class RelayDevice {
   @Column({ type: 'text', nullable: true })
   widgetToken: string | null;
 
+  /** ActivityKit push-to-start token. Null = no Live Activity can be started. */
+  @Column({ type: 'text', nullable: true })
+  liveActivityStartToken: string | null;
+
   @Index('UQ_relay_devices_attestKeyId', { unique: true })
   @Column({ type: 'varchar', length: 128 })
   attestKeyId: string;

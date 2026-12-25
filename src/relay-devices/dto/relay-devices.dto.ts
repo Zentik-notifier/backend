@@ -14,6 +14,7 @@ import {
 
 import {
   RELAY_APP_VERSION_MAX,
+  RELAY_LIVE_ACTIVITY_ID_PATTERN,
   RELAY_PUSH_TYPES,
   RELAY_VOIP_TOKEN_KINDS,
   type RelayVoipTokenKind,
@@ -113,6 +114,16 @@ export class UpdateRelayDeviceDto {
   widgetToken?: string | null;
 
   @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'ActivityKit push-to-start token (hex); null withdraws it and forgets the running activities',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(APNS_TOKEN_PATTERN)
+  liveActivityStartToken?: string | null;
+
+  @ApiPropertyOptional({
     description: 'Client app version; informational, not part of any signature',
     maxLength: RELAY_APP_VERSION_MAX,
   })
@@ -120,6 +131,13 @@ export class UpdateRelayDeviceDto {
   @IsString()
   @MaxLength(RELAY_APP_VERSION_MAX)
   appVersion?: string;
+}
+
+export class RelayLiveActivityTokenDto {
+  @ApiProperty({ description: 'The update token of this Live Activity (hex)' })
+  @IsString()
+  @Matches(APNS_TOKEN_PATTERN)
+  token!: string;
 }
 
 export class RelayPushDto {
@@ -168,6 +186,15 @@ export class RelayPushDto {
     message: 'collapseId must be 1-64 printable ASCII characters',
   })
   collapseId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'On a liveactivity update or end: which activity, as the start answered it',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(RELAY_LIVE_ACTIVITY_ID_PATTERN)
+  activityId?: string;
 }
 
 export class RelayLimitsDto {

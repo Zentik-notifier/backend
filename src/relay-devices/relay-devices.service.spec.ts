@@ -14,7 +14,7 @@ import {
 import { RegisterRelayDeviceDto } from './dto/relay-devices.dto';
 import { hashRelayCredential } from './relay-credential.util';
 import { RelayDevicesService } from './relay-devices.service';
-import { FakeRepo, makeDevice } from './relay-test-utils';
+import { FakeRepo, makeActivities, makeDevice } from './relay-test-utils';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
 
@@ -35,7 +35,7 @@ const registerDto = (over: Partial<RegisterRelayDeviceDto> = {}) =>
 function build(opts: { appAllowed?: boolean } = {}) {
   const devices = new FakeRepo<RelayDevice>();
   const hubs = new FakeRepo<RelayHub>(['hubId']);
-  const live = new Set<string>([CHALLENGE, 'B'.repeat(43)]);
+  const live = new Set<string>([CHALLENGE, 'B'.repeat(43), 'D'.repeat(43)]);
   const challenges = {
     create: (x: unknown) => x,
     save: jest.fn(),
@@ -66,6 +66,7 @@ function build(opts: { appAllowed?: boolean } = {}) {
       signCount: 1,
     })),
   };
+  const { activities, activityRows } = makeActivities();
   const service = new RelayDevicesService(
     devices as any,
     challenges as any,
@@ -73,9 +74,12 @@ function build(opts: { appAllowed?: boolean } = {}) {
     settings as any,
     events as any,
     verifier,
+    activities,
   );
   return {
     service,
+    activityRows,
+    activities,
     devices,
     hubs,
     challenges,
@@ -306,6 +310,79 @@ describe('RelayDevicesService assertions and revoke', () => {
     );
     expect(devices.rows[0].widgetToken).toBeNull();
     expect(devices.rows[0].watchVoipToken).toBe(watch);
+  });
+
+  describe('Live Activity tokens (planning#1596)', () => {
+    const START = 'a1'.repeat(80);
+    const UPDATE = 'b2'.repeat(80);
+    const ACTIVITY = 'c'.repeat(43);
+
+    it('stores the push-to-start token beside the others; withdrawing it forgets the activities', async () => {
+      const { service, devices, activityRows } = build();
+      const device = await devices.save(makeDevice({ widgetToken: 'ab' }));
+      await service.updateToken(
+        device.id,
+        { liveActivityStartToken: START },
+        ctx(),
+      );
+      expect(devices.rows[0]).toMatchObject({
+        liveActivityStartToken: START,
+        widgetToken: 'ab',
+      });
+      await service.setActivityToken(
+        device.id,
+        ACTIVITY,
+        UPDATE,
+        ctx({ challenge: 'B'.repeat(43) }),
+      );
+      expect(activityRows.rows).toMatchObject([
+        { deviceId: device.id, activityId: ACTIVITY, token: UPDATE },
+      ]);
+      await service.updateToken(
+        device.id,
+        { liveActivityStartToken: null },
+        ctx({ challenge: 'D'.repeat(43) }),
+      );
+      expect(devices.rows[0].liveActivityStartToken).toBeNull();
+      expect(activityRows.rows).toEqual([]);
+    });
+
+    it('takes a token and an end only with an assertion, a well formed id and a live registration', async () => {
+      const { service, devices, activityRows } = build();
+      const device = await devices.save(makeDevice());
+      await expect(
+        service.setActivityToken(
+          device.id,
+          ACTIVITY,
+          UPDATE,
+          ctx({ assertion: undefined }),
+        ),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(
+        service.setActivityToken(device.id, '../x', UPDATE, ctx()),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(activityRows.rows).toEqual([]);
+      devices.rows[0].status = 'revoked';
+      await expect(
+        service.dropActivity(device.id, ACTIVITY, ctx()),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('drops the activity the phone says is over, and all of them on a revoke', async () => {
+      const { service, devices, activityRows, activities } = build();
+      const device = await devices.save(
+        makeDevice({ liveActivityStartToken: START }),
+      );
+      await activities.setToken(device.id, ACTIVITY, UPDATE);
+      await activities.setToken(device.id, 'd'.repeat(43), UPDATE);
+      await service.dropActivity(device.id, ACTIVITY, ctx());
+      expect(activityRows.rows.map((r) => r.activityId)).toEqual([
+        'd'.repeat(43),
+      ]);
+      await service.markRevoked(device, 'hub');
+      expect(activityRows.rows).toEqual([]);
+      expect(devices.rows[0].liveActivityStartToken).toBeNull();
+    });
   });
 
   it('PATCH can carry just the appVersion', async () => {

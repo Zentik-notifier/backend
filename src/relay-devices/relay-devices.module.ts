@@ -18,12 +18,19 @@ import { RelayDevicesController } from './relay-devices.controller';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayFeatureGuard } from './relay-feature.guard';
 import { RelayHub } from './relay-hub.entity';
+import { RelayLiveActivitiesService } from './relay-live-activities.service';
+import { RelayLiveActivity } from './relay-live-activity.entity';
 import { RelayLimitsService } from './relay-limits.service';
 import { RelayPushService } from './relay-push.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([RelayDevice, RelayChallenge, RelayHub]),
+    TypeOrmModule.forFeature([
+      RelayDevice,
+      RelayChallenge,
+      RelayHub,
+      RelayLiveActivity,
+    ]),
     AuthModule,
     EventsModule,
     NotificationsModule,
@@ -34,6 +41,7 @@ import { RelayPushService } from './relay-push.service';
     RelayDevicesService,
     RelayPushService,
     RelayLimitsService,
+    RelayLiveActivitiesService,
     RelayAdminService,
     RelayFeatureGuard,
     RelayChallengeScheduler,

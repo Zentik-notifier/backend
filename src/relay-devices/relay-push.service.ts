@@ -12,7 +12,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
 import { Repository } from 'typeorm';
 import { ExternalPlatform } from '../notifications/dto/external-notify.dto';
-import type { ExternalNotifyRequestIosDto } from '../notifications/dto/external-notify.dto';
+import type {
+  ExternalApnsPrebuiltVariantDto,
+  ExternalNotifyRequestIosDto,
+} from '../notifications/dto/external-notify.dto';
 import { IOSPushService, SendResult } from '../notifications/ios-push.service';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
 import { RelayPushDto } from './dto/relay-devices.dto';
@@ -22,6 +25,16 @@ import { RelayDevicesService } from './relay-devices.service';
 import { RelayHub } from './relay-hub.entity';
 import { RelayLimitDecision, RelayLimitsService } from './relay-limits.service';
 import {
+  liveActivityIdOf,
+  RelayLiveActivitiesService,
+} from './relay-live-activities.service';
+import {
+  readLiveActivityPayload,
+  RelayLiveActivityEvent,
+} from './relay-live-activity.validator';
+import {
+  RELAY_LIVE_ACTIVITY_PRIORITIES,
+  RELAY_LIVE_ACTIVITY_TOPIC_SUFFIX,
   RELAY_PTT_TOPIC_SUFFIX,
   RELAY_VOIP_TOPIC_SUFFIX,
   RELAY_WATCH_APP_SUFFIX,
@@ -44,7 +57,18 @@ type PushLane =
       tokenKind: 'voip' | 'pushtotalk' | 'watch-voip' | 'widgets';
       clear: Partial<RelayDevice>;
     }
+  | {
+      kind: 'live';
+      token: string;
+      event: RelayLiveActivityEvent;
+      activityId: string;
+    }
   | { kind: 'refused'; label: string; refusal: string };
+
+type SendableLane = Exclude<PushLane, { kind: 'refused' }>;
+
+/** A start also says which activity it opened, for the updates that follow. */
+export type RelayPushAnswer = { status: 'sent'; activityId?: string };
 
 /** True when APNs says this token will never work again (410 / BadDeviceToken). */
 export function isApnsTokenGone(result: SendResult): boolean {
@@ -86,6 +110,27 @@ export function apnsFailureReason(result: SendResult): string | null {
   return null;
 }
 
+/** What the request says around a liveactivity payload; empty for every other push type. */
+function liveActivityFieldProblems(dto: RelayPushDto): string[] {
+  if (dto.pushType !== 'liveactivity') {
+    return dto.activityId === undefined
+      ? []
+      : ['activityId is only for a liveactivity push'];
+  }
+  const problems: string[] = [];
+  if (!RELAY_LIVE_ACTIVITY_PRIORITIES.some((p) => p === dto.priority)) {
+    problems.push('priority must be 5 or 10 on a liveactivity push');
+  }
+  const event = readLiveActivityPayload(dto.payload)?.event;
+  if (event === 'start' && dto.activityId !== undefined) {
+    problems.push('activityId is not allowed on a liveactivity start');
+  }
+  if (event !== undefined && event !== 'start' && !dto.activityId) {
+    problems.push(`activityId is required on a liveactivity ${event}`);
+  }
+  return problems;
+}
+
 const FAILURE_REASON_MAX = 64;
 const RATE_LIMITED_REASON = 'rate-limited';
 const RATE_LIMITED_WRITE_INTERVAL_MS = 60_000;
@@ -123,16 +168,14 @@ export class RelayPushService {
     private readonly limits: RelayLimitsService,
     private readonly settings: ServerSettingsService,
     private readonly ios: IOSPushService,
+    private readonly activities: RelayLiveActivitiesService,
   ) {}
 
   /**
    * Sends one push to the device that owns `credential`. The topic and the
    * APNs token come from the stored row, never from the caller.
    */
-  async push(
-    credential: string,
-    dto: RelayPushDto,
-  ): Promise<{ status: 'sent' }> {
+  async push(credential: string, dto: RelayPushDto): Promise<RelayPushAnswer> {
     const device = await this.devices.findOne({
       where: { credentialHash: hashRelayCredential(credential) },
     });
@@ -159,12 +202,18 @@ export class RelayPushService {
       throw new ForbiddenException({ status: 'app-not-allowed' });
     }
 
-    const problems = validateRelayPayload(dto.payload, dto.pushType);
+    const problems = [
+      ...validateRelayPayload(dto.payload, dto.pushType),
+      ...liveActivityFieldProblems(dto),
+    ];
     if (problems.length > 0) {
       throw new BadRequestException({ status: 'invalid-payload', problems });
     }
 
-    const lane = this.laneOf(device, dto);
+    const lane =
+      dto.pushType === 'liveactivity'
+        ? await this.liveLaneOf(device, dto)
+        : this.laneOf(device, dto);
     if (lane.kind === 'refused') {
       // Refused before the limiter: a push that cannot be sent costs no budget.
       this.logger.warn(
@@ -191,34 +240,24 @@ export class RelayPushService {
       platform: ExternalPlatform.IOS,
       deviceData: { token: lane.token },
       payload: {
-        encrypted:
-          lane.kind === 'alert'
-            ? {
-                payload: dto.payload,
-                priority: dto.priority ?? DEFAULT_PRIORITY,
-                topic: device.appId,
-                // R0 (planning#1242): both stay undefined for a hub that sends none, which is
-                // exactly what an alert push has always been.
-                expiry: dto.expiration,
-                collapseId: scopedCollapseId(device, dto.collapseId),
-              }
-            : {
-                payload: dto.payload,
-                // A widget reload is never urgent: the caller cannot raise it.
-                priority:
-                  lane.apnsType === 'widgets'
-                    ? WIDGET_PRIORITY
-                    : DEFAULT_PRIORITY,
-                topic: lane.topic,
-                pushType: lane.apnsType,
-                expiry: dto.expiration,
-              },
+        encrypted: this.variantOf(lane, device, dto),
       },
     };
 
+    // The row first: the phone may report the update token before APNs has answered us.
+    if (lane.kind === 'live' && lane.event === 'start') {
+      await this.activities.open(device.id, lane.activityId);
+    }
     const result = await this.ios.sendPrebuilt(request);
     if (result.success) {
-      return { status: 'sent' };
+      if (lane.kind !== 'live') return { status: 'sent' };
+      if (lane.event === 'end') {
+        await this.activities.drop(device.id, lane.activityId);
+      }
+      return { status: 'sent', activityId: lane.activityId };
+    }
+    if (lane.kind === 'live' && lane.event === 'start') {
+      await this.activities.drop(device.id, lane.activityId);
     }
 
     const reason = apnsFailureReason(result) ?? result.error ?? 'unknown';
@@ -230,6 +269,24 @@ export class RelayPushService {
         await this.devices.update(device.id, lane.clear);
         throw new HttpException(
           { status: 'gone', tokenKind: lane.tokenKind },
+          HttpStatus.GONE,
+        );
+      }
+      if (lane.kind === 'live') {
+        // Only this activity (or the start token) is over; every other token may still be good.
+        const start = lane.event === 'start';
+        if (start) {
+          await this.devices.update(device.id, {
+            liveActivityStartToken: null,
+          });
+        } else {
+          await this.activities.drop(device.id, lane.activityId);
+        }
+        throw new HttpException(
+          {
+            status: 'gone',
+            tokenKind: start ? 'live-activity-start' : 'live-activity',
+          },
           HttpStatus.GONE,
         );
       }
@@ -254,12 +311,93 @@ export class RelayPushService {
     );
   }
 
-  /** The bucket a lane spends: alert and call pushes the call budget, walkie and widget their own. */
+  /** The APNs request of a lane: its topic, type and priority are never the caller's word alone. */
+  private variantOf(
+    lane: SendableLane,
+    device: RelayDevice,
+    dto: RelayPushDto,
+  ): ExternalApnsPrebuiltVariantDto {
+    if (lane.kind === 'alert') {
+      return {
+        payload: dto.payload,
+        priority: dto.priority ?? DEFAULT_PRIORITY,
+        topic: device.appId,
+        // R0 (planning#1242): both stay undefined for a hub that sends none, which is
+        // exactly what an alert push has always been.
+        expiry: dto.expiration,
+        collapseId: scopedCollapseId(device, dto.collapseId),
+      };
+    }
+    if (lane.kind === 'live') {
+      return {
+        payload: dto.payload,
+        priority: dto.priority,
+        topic: `${device.appId}${RELAY_LIVE_ACTIVITY_TOPIC_SUFFIX}`,
+        pushType: 'liveactivity',
+        expiry: dto.expiration,
+      };
+    }
+    return {
+      payload: dto.payload,
+      // A widget reload is never urgent: the caller cannot raise it.
+      priority:
+        lane.apnsType === 'widgets' ? WIDGET_PRIORITY : DEFAULT_PRIORITY,
+      topic: lane.topic,
+      pushType: lane.apnsType,
+      expiry: dto.expiration,
+    };
+  }
+
+  /**
+   * A start goes to the device's push-to-start token, an update or an end to the token of the
+   * activity it names. `activity-pending` is the named answer for "started, but the phone has not
+   * reported its token yet": the hub keeps the latest state and asks again. `no-activity` is final.
+   */
+  private async liveLaneOf(
+    device: RelayDevice,
+    dto: RelayPushDto,
+  ): Promise<PushLane> {
+    const refused = (refusal: string): PushLane => ({
+      kind: 'refused',
+      label: 'liveactivity',
+      refusal,
+    });
+    if (dto.tokenKind !== undefined) return refused('invalid-token-kind');
+    const read = readLiveActivityPayload(dto.payload);
+    if (read?.event === 'start' && read.sealedAttributes !== null) {
+      return device.liveActivityStartToken
+        ? {
+            kind: 'live',
+            token: device.liveActivityStartToken,
+            event: 'start',
+            activityId: liveActivityIdOf(read.sealedAttributes),
+          }
+        : refused('no-live-start-token');
+    }
+    if (!read || dto.activityId === undefined) return refused('no-activity');
+    const known = await this.activities.lookup(device.id, dto.activityId);
+    if (known.kind === 'ready') {
+      return {
+        kind: 'live',
+        token: known.token,
+        event: read.event,
+        activityId: dto.activityId,
+      };
+    }
+    return refused(
+      known.kind === 'pending' ? 'activity-pending' : 'no-activity',
+    );
+  }
+
+  /** The bucket a lane spends: alert and call pushes the call budget, walkie, widget and Live Activity their own. */
   private async consumeFor(
-    lane: Exclude<PushLane, { kind: 'refused' }>,
+    lane: SendableLane,
     device: RelayDevice,
     hub: RelayHub | null,
   ): Promise<RelayLimitDecision> {
+    if (lane.kind === 'live') {
+      return this.limits.consumeLiveActivity(device);
+    }
     if (lane.kind === 'special' && lane.tokenKind === 'widgets') {
       return this.limits.consumeWidget(device);
     }

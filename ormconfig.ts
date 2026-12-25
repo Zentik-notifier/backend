@@ -30,6 +30,7 @@ import { ServerSetting } from './src/entities/server-setting.entity';
 import { RelayDevice } from './src/relay-devices/relay-device.entity';
 import { RelayChallenge } from './src/relay-devices/relay-challenge.entity';
 import { RelayHub } from './src/relay-devices/relay-hub.entity';
+import { RelayLiveActivity } from './src/relay-devices/relay-live-activity.entity';
 import { SystemAccessToken } from './src/system-access-token/system-access-token.entity';
 import { AdminSubscription } from './src/entities/admin-subscription.entity';
 import { InitialSchema1762016264000 } from './database/migrations/1762016264000-InitialSchema';
@@ -71,6 +72,7 @@ import { AddRelayDeviceVoipToken1770600000000 } from './database/migrations/1770
 import { AddRelayDeviceAdminFields1770700000000 } from './database/migrations/1770700000000-AddRelayDeviceAdminFields';
 import { AddRelayDeviceWalkieTokens1770800000000 } from './database/migrations/1770800000000-AddRelayDeviceWalkieTokens';
 import { AddRelayDeviceWidgetToken1770900000000 } from './database/migrations/1770900000000-AddRelayDeviceWidgetToken';
+import { AddRelayLiveActivities1771000000000 } from './database/migrations/1771000000000-AddRelayLiveActivities';
 
 config({ path: '.env' });
 
@@ -112,6 +114,7 @@ const dataSource = new DataSource({
     RelayDevice,
     RelayChallenge,
     RelayHub,
+    RelayLiveActivity,
     Notification,
     NotificationPostpone,
     OAuthProvider,
@@ -163,6 +166,7 @@ const dataSource = new DataSource({
     AddRelayDeviceAdminFields1770700000000,
     AddRelayDeviceWalkieTokens1770800000000,
     AddRelayDeviceWidgetToken1770900000000,
+    AddRelayLiveActivities1771000000000,
   ],
   migrationsTableName: 'migrations',
 });

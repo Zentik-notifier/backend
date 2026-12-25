@@ -4,7 +4,7 @@ import { RelayChallenge } from './relay-challenge.entity';
 import { RelayDevice } from './relay-device.entity';
 import { RelayDevicesService } from './relay-devices.service';
 import { RelayHub } from './relay-hub.entity';
-import { makeDevice } from './relay-test-utils';
+import { makeActivities, makeDevice } from './relay-test-utils';
 
 /**
  * Proves the retention delete and the grouped hub counts on a real Postgres.
@@ -71,6 +71,7 @@ suite('relay device retention and hub counts (Postgres)', () => {
       {} as any,
       {} as any,
       {} as any,
+      makeActivities().activities,
     );
 
   it('deletes only rows revoked before the cutoff, across batches', async () => {

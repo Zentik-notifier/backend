@@ -38,6 +38,7 @@ import {
   RELAY_CHALLENGE_BYTES,
   RELAY_CHALLENGE_TTL_MS,
   RELAY_ENVIRONMENT,
+  RELAY_LIVE_ACTIVITY_ID_PATTERN,
   RELAY_PLATFORM_IOS,
   RELAY_PURGE_BATCH_SIZE,
   RELAY_PURGE_MAX_BATCHES,
@@ -46,6 +47,7 @@ import {
 } from './relay-devices.constants';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
+import { RelayLiveActivitiesService } from './relay-live-activities.service';
 
 /**
  * Operational notes:
@@ -81,6 +83,7 @@ export interface RelayTokenPatch {
   pushToTalkToken?: string | null;
   watchVoipToken?: string | null;
   widgetToken?: string | null;
+  liveActivityStartToken?: string | null;
   appVersion?: string;
 }
 
@@ -111,6 +114,7 @@ export class RelayDevicesService {
     private readonly settings: ServerSettingsService,
     private readonly events: EventTrackingService,
     @Inject(APP_ATTEST_VERIFIER) private readonly verifier: AppAttestVerifier,
+    private readonly activities: RelayLiveActivitiesService,
   ) {}
 
   async isEnabled(): Promise<boolean> {
@@ -141,7 +145,8 @@ export class RelayDevicesService {
    * bounded batches. Only `status = 'revoked'` with a `revokedAt` older than the
    * cutoff qualifies: `gone` also carries a `revokedAt`, and a gone device
    * revived by a fresh token is active again with the old date still on it.
-   * Nothing else points at a device row (events keep the id as plain text), so
+   * Only Live Activity tokens point at a device row, and they go with it (events
+   * keep the id as plain text), so
    * a deleted id is simply unknown afterwards: 404 on its routes, 401 for its
    * credential. Hub policies live in `relay_hubs` and are not touched.
    */
@@ -292,10 +297,11 @@ export class RelayDevicesService {
       patch.pushToTalkToken === undefined &&
       patch.watchVoipToken === undefined &&
       patch.widgetToken === undefined &&
+      patch.liveActivityStartToken === undefined &&
       patch.appVersion === undefined
     ) {
       throw new BadRequestException(
-        'apnsToken, voipToken, pushToTalkToken, watchVoipToken, widgetToken or appVersion is required',
+        'apnsToken, voipToken, pushToTalkToken, watchVoipToken, widgetToken, liveActivityStartToken or appVersion is required',
       );
     }
     const device = await this.requireDevice(id);
@@ -336,10 +342,21 @@ export class RelayDevicesService {
         changed.push('widgetToken');
       }
     }
+    if (patch.liveActivityStartToken !== undefined) {
+      update.liveActivityStartToken = patch.liveActivityStartToken;
+      if (
+        (device.liveActivityStartToken ?? null) !== patch.liveActivityStartToken
+      ) {
+        changed.push('liveActivityStartToken');
+      }
+    }
     if (patch.appVersion !== undefined) {
       update.appVersion = patch.appVersion;
     }
     await this.devices.update(device.id, update);
+    if (patch.liveActivityStartToken === null) {
+      await this.activities.dropAll(device.id);
+    }
     if (changed.length > 0 || reactivated) {
       await this.emit(() =>
         this.events.trackRelayDeviceUpdated(
@@ -349,6 +366,43 @@ export class RelayDevicesService {
       );
     }
     return { status: 'active' };
+  }
+
+  /** The update token the system gave one running Live Activity (planning#1596). */
+  async setActivityToken(
+    id: string,
+    activityId: string,
+    token: string,
+    ctx: RelayRequestContext,
+  ): Promise<{ status: string }> {
+    const device = await this.requireActivityCaller(id, activityId, ctx);
+    await this.activities.setToken(device.id, activityId, token);
+    return { status: 'active' };
+  }
+
+  /** The phone says the activity is over (ended, or swiped away by its person). */
+  async dropActivity(
+    id: string,
+    activityId: string,
+    ctx: RelayRequestContext,
+  ): Promise<{ status: string }> {
+    const device = await this.requireActivityCaller(id, activityId, ctx);
+    await this.activities.drop(device.id, activityId);
+    return { status: 'dropped' };
+  }
+
+  private async requireActivityCaller(
+    id: string,
+    activityId: string,
+    ctx: RelayRequestContext,
+  ): Promise<RelayDevice> {
+    if (!RELAY_LIVE_ACTIVITY_ID_PATTERN.test(activityId)) {
+      throw new BadRequestException('activityId is malformed');
+    }
+    const device = await this.requireDevice(id);
+    this.refuseRevoked(device);
+    await this.verifyAssertion(device, ctx);
+    return device;
   }
 
   async rotateCredential(
@@ -409,7 +463,9 @@ export class RelayDevicesService {
       pushToTalkToken: null,
       watchVoipToken: null,
       widgetToken: null,
+      liveActivityStartToken: null,
     });
+    await this.activities.dropAll(device.id);
     await this.emit(() =>
       this.events.trackRelayDeviceRevoked(
         device.id,

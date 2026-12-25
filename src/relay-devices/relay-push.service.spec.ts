@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { hashRelayCredential } from './relay-credential.util';
 import { isApnsTokenGone, RelayPushService } from './relay-push.service';
-import { FakeRepo, makeDevice } from './relay-test-utils';
+import { FakeRepo, makeActivities, makeDevice } from './relay-test-utils';
 import { RelayDevice } from './relay-device.entity';
 import { RelayHub } from './relay-hub.entity';
 
@@ -50,6 +50,7 @@ async function build(
     })),
     consumeWalkie: jest.fn(() => over.limit ?? { allowed: true }),
     consumeWidget: jest.fn(() => over.limit ?? { allowed: true }),
+    consumeLiveActivity: jest.fn(() => over.limit ?? { allowed: true }),
   };
   const settings = {
     isAllowedPushAppId: jest.fn(async () => over.appAllowed ?? true),
@@ -57,6 +58,7 @@ async function build(
   const ios = {
     sendPrebuilt: jest.fn(async (_req: unknown) => over.send ?? sentOk),
   };
+  const { activities, activityRows } = makeActivities();
   const service = new RelayPushService(
     devices as any,
     hubs as any,
@@ -64,8 +66,18 @@ async function build(
     limits as any,
     settings as any,
     ios as any,
+    activities,
   );
-  return { service, devices, hubs, relay, limits, ios };
+  return {
+    activities,
+    activityRows,
+    service,
+    devices,
+    hubs,
+    relay,
+    limits,
+    ios,
+  };
 }
 
 describe('RelayPushService', () => {

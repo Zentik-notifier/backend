@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -18,6 +19,7 @@ import type { Request } from 'express';
 import {
   RegisterRelayDeviceDto,
   RelayChallengeDto,
+  RelayLiveActivityTokenDto,
   RelayPushDto,
   RelayRegisteredDto,
   UpdateRelayDeviceDto,
@@ -85,7 +87,7 @@ export class RelayDevicesController {
   @Patch('devices/:id')
   @ApiOperation({
     summary:
-      'Update the APNs, VoIP, push-to-talk, watch and/or widget tokens (App Attest assertion)',
+      'Update the APNs, VoIP, push-to-talk, watch, widget and/or Live Activity start tokens (App Attest assertion)',
   })
   update(
     @Param('id', ParseUUIDPipe) id: string,
@@ -101,10 +103,44 @@ export class RelayDevicesController {
         pushToTalkToken: dto.pushToTalkToken,
         watchVoipToken: dto.watchVoipToken,
         widgetToken: dto.widgetToken,
+        liveActivityStartToken: dto.liveActivityStartToken,
         appVersion: dto.appVersion,
       },
       contextOf(req, headers),
     );
+  }
+
+  @Put('devices/:id/activities/:activityId')
+  @ApiOperation({
+    summary:
+      'Report the update token of a Live Activity (App Attest assertion)',
+  })
+  setActivityToken(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('activityId') activityId: string,
+    @Body() dto: RelayLiveActivityTokenDto,
+    @Req() req: RawBodyRequest,
+    @Headers() headers: Record<string, string | undefined>,
+  ) {
+    return this.relay.setActivityToken(
+      id,
+      activityId,
+      dto.token,
+      contextOf(req, headers),
+    );
+  }
+
+  @Delete('devices/:id/activities/:activityId')
+  @ApiOperation({
+    summary: 'A Live Activity ended or was dismissed (App Attest assertion)',
+  })
+  dropActivity(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('activityId') activityId: string,
+    @Req() req: RawBodyRequest,
+    @Headers() headers: Record<string, string | undefined>,
+  ) {
+    return this.relay.dropActivity(id, activityId, contextOf(req, headers));
   }
 
   @Post('devices/:id/credential')

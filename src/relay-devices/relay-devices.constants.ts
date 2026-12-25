@@ -18,6 +18,7 @@ export const RELAY_PUSH_TYPES = [
   'voip',
   'pushtotalk',
   'widgets',
+  'liveactivity',
 ] as const;
 export type RelayPushType = (typeof RELAY_PUSH_TYPES)[number];
 /** PushKit topic suffix: the VoIP topic is `<bundle id>.voip`. */
@@ -36,6 +37,22 @@ export const RELAY_WIDGETS_TOPIC_SUFFIX = '.push-type.widgets';
  */
 export const RELAY_WIDGET_BURST = 10;
 export const RELAY_WIDGET_REFILL_MS = 5 * 60 * 1000;
+/** ActivityKit topic: `<bundle id>.push-type.liveactivity`. */
+export const RELAY_LIVE_ACTIVITY_TOPIC_SUFFIX = '.push-type.liveactivity';
+/**
+ * The Live Activity bucket (planning#1596): a burst of 20, one token back every 2 minutes, per
+ * device. A wash is 5-8 pushes and three runs may overlap; the alert and call budgets are not touched.
+ */
+export const RELAY_LIVE_ACTIVITY_BURST = 20;
+export const RELAY_LIVE_ACTIVITY_REFILL_MS = 2 * 60 * 1000;
+/** The system keeps an activity 8 hours active and 4 more on the Lock Screen. */
+export const RELAY_LIVE_ACTIVITY_TTL_MS = 12 * 60 * 60 * 1000;
+/** Activities remembered per device; the oldest makes room. */
+export const RELAY_LIVE_ACTIVITY_MAX_PER_DEVICE = 8;
+/** `liveActivityIdOf`: a SHA-256 in base64url. */
+export const RELAY_LIVE_ACTIVITY_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+export const RELAY_LIVE_ACTIVITY_EVENTS = ['start', 'update', 'end'] as const;
+export const RELAY_LIVE_ACTIVITY_PRIORITIES = [5, 10] as const;
 export const RELAY_WATCH_APP_SUFFIX = '.watchkitapp';
 /**
  * Which token a `voip` push goes to when the sender names one. Absent means
