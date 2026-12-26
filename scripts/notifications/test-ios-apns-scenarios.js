@@ -354,6 +354,34 @@ async function fetchExecutionsForNotification(notificationId) {
     return data.getEntityExecutions || [];
 }
 
+/**
+ * The notification row exists before its push is sent: the execution and the
+ * event are written when the push ends, so poll until both are there.
+ */
+async function waitForDelivery(notificationId, timeoutMs = 30000) {
+    const started = Date.now();
+    let executions = [];
+    let events = [];
+
+    while (Date.now() - started < timeoutMs) {
+        executions = await fetchExecutionsForNotification(notificationId);
+        events = await fetchEventsForNotification(notificationId);
+        const recorded = (type) => events.some((e) => e.type === type);
+        // The failure is recorded after the success of its retry.
+        const eventsRecorded =
+            (IOS_APN_MOCK_MODE || '').toLowerCase() === 'payloadtoolarge'
+                ? recorded('NOTIFICATION') && recorded('NOTIFICATION_FAILED')
+                : recorded('NOTIFICATION') || recorded('NOTIFICATION_FAILED');
+        if (executions.length && eventsRecorded) {
+            return { executions, events };
+        }
+        await sleep(500);
+    }
+
+    console.warn(`⚠️  Delivery of ${notificationId} not recorded within ${timeoutMs} ms`);
+    return { executions, events };
+}
+
 async function fetchEventsForNotification(notificationId) {
     const query = `
     query EventsForNotification($notificationId: String!) {
@@ -532,8 +560,7 @@ async function runScenarioNormal(bucketId, device) {
         return;
     }
 
-    const executions = await fetchExecutionsForNotification(notification.id);
-    const events = await fetchEventsForNotification(notification.id);
+    const { executions, events } = await waitForDelivery(notification.id);
 
     summarizeScenario('SCENARIO_1_NORMAL', 'Scenario 1 - NORMAL', notification, executions, events);
 }
@@ -553,8 +580,7 @@ async function runScenarioPayloadTooLargeRetrySuccess(bucketId, device) {
         return;
     }
 
-    const executions = await fetchExecutionsForNotification(notification.id);
-    const events = await fetchEventsForNotification(notification.id);
+    const { executions, events } = await waitForDelivery(notification.id);
 
     summarizeScenario('SCENARIO_2_RETRY_SUCCESS', 'Scenario 2 - RETRY_SUCCESS', notification, executions, events);
 }
@@ -574,8 +600,7 @@ async function runScenarioPayloadTooLargeRetrySelfDownload(bucketId, device) {
         return;
     }
 
-    const executions = await fetchExecutionsForNotification(notification.id);
-    const events = await fetchEventsForNotification(notification.id);
+    const { executions, events } = await waitForDelivery(notification.id);
 
     summarizeScenario('SCENARIO_3_RETRY_SELF_DOWNLOAD', 'Scenario 3 - RETRY_SELF_DOWNLOAD', notification, executions, events);
 }
@@ -593,8 +618,7 @@ async function runScenarioPayloadTooLargeNoRetrySelfDownload(bucketId, device) {
         return;
     }
 
-    const executions = await fetchExecutionsForNotification(notification.id);
-    const events = await fetchEventsForNotification(notification.id);
+    const { executions, events } = await waitForDelivery(notification.id);
 
     summarizeScenario('SCENARIO_4_NO_RETRY_SELF_DOWNLOAD', 'Scenario 4 - NO_RETRY_SELF_DOWNLOAD', notification, executions, events);
 }
