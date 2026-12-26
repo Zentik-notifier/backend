@@ -9,7 +9,7 @@ import {
 } from './notification-actions.util';
 import { DevicePlatform } from '../users/dto';
 import { LocaleService } from '../common/services/locale.service';
-import { cutTextToFit } from '../common/utils/push-body.util';
+import { cutTextToFit, mayCutBody } from '../common/utils/push-body.util';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
 import { ServerSettingType } from '../entities/server-setting.entity';
 
@@ -208,12 +208,17 @@ export class WebPushService {
       tapAction: effectiveTapAction,
       attachments: message?.attachments,
     };
-    const cutBody = await cutTextToFit(
-      uncutPayload.body,
-      WEB_PUSH_MAX_PAYLOAD_BYTES,
-      (body) =>
-        Buffer.byteLength(JSON.stringify({ ...uncutPayload, body }), 'utf8'),
-    );
+    const cutBody = mayCutBody(uncutPayload.body)
+      ? await cutTextToFit(
+          uncutPayload.body,
+          WEB_PUSH_MAX_PAYLOAD_BYTES,
+          (body) =>
+            Buffer.byteLength(
+              JSON.stringify({ ...uncutPayload, body }),
+              'utf8',
+            ),
+        )
+      : null;
     const payload = { ...uncutPayload, body: cutBody ?? uncutPayload.body };
 
     // Privatize sensitive fields in payload before returning

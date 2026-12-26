@@ -1,4 +1,16 @@
+import { maxLength } from 'class-validator';
+
 const ELLIPSIS = '…';
+/**
+ * The body limit before it was raised. A body within it is never cut: when its
+ * payload is too big, the push service refuses it and the fallbacks take over.
+ */
+const NEVER_CUT_BODY_LENGTH = 500;
+
+/** Whether a push may carry this body cut. Counts as @MaxLength does. */
+export function mayCutBody(body: string | null | undefined): body is string {
+  return !!body && !maxLength(body, NEVER_CUT_BODY_LENGTH);
+}
 
 /**
  * The longest head of `text` that fits, cut between whole characters (grapheme

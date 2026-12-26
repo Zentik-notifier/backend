@@ -63,7 +63,7 @@ const notificationOf = (body: string, extra: object = {}) =>
     },
   }) as unknown as Notification;
 
-/** Actions so big that no body fits beside them. */
+/** Actions so big that no text fits beside them. */
 const bigActions = {
   actions: Array.from({ length: 10 }, (_, i) => ({
     type: 'NAVIGATE',
@@ -71,6 +71,15 @@ const bigActions = {
     title: `Action ${i}`,
   })),
 };
+
+const imageOf = (urlBytes: number) => ({
+  attachments: [
+    {
+      mediaType: 'IMAGE',
+      url: `https://example.com/${'x'.repeat(urlBytes)}`,
+    },
+  ],
+});
 
 /** Whole characters from the start of `full`, then an ellipsis. */
 const expectCut = (cut: string, full: string) => {
@@ -173,6 +182,7 @@ describe('push of a 4000-character body', () => {
         title: 'Encrypted Notification',
       });
       expect(apnsPayloads[0].bdy).toBeUndefined();
+      expect(apnsPayloads[0].selfDownload).toBe(true);
       const sensitive = decryptEnvelope(apnsPayloads[0].e, privateKey);
       expect(sensitive.tit).toBe('A title');
       expectCut(sensitive.bdy, body);
@@ -185,11 +195,12 @@ describe('push of a 4000-character body', () => {
 
       expect(result.success).toBe(true);
       expect(apnsPayloads).toHaveLength(1);
+      expect(apnsPayloads[0].selfDownload).toBe(true);
       expectCut(apnsPayloads[0].aps.alert.body, body);
       expect(apnsPayloads[0].bdy).toBe(apnsPayloads[0].aps.alert.body);
     });
 
-    it('iOS, envelope too big for another reason: selfDownload is accepted, with a cut banner', async () => {
+    it('iOS, encrypted, no room for any text: accepted at the first send, nothing in clear', async () => {
       const result = await ios.send(
         notificationOf(body, bigActions),
         [device],
@@ -197,10 +208,43 @@ describe('push of a 4000-character body', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(apnsPayloads).toHaveLength(2);
-      expect(apnsPayloads[1].selfDownload).toBe(true);
-      expectCut(apnsPayloads[1].aps.alert.body, body);
+      expect(apnsPayloads).toHaveLength(1);
+      expect(apnsPayloads[0].selfDownload).toBe(true);
+      expect(apnsPayloads[0].aps.alert).toEqual({
+        title: 'Encrypted Notification',
+      });
+      expect(JSON.stringify(apnsPayloads[0])).not.toContain('A title');
     });
+
+    it('iOS, no device key, no room for any text: accepted at the first send, with a cut banner', async () => {
+      const plain = { ...device, publicKey: null } as unknown as UserDevice;
+      await ios.send(notificationOf(body, bigActions), [plain], SETTINGS);
+
+      expect(apnsPayloads).toHaveLength(1);
+      expect(apnsPayloads[0].selfDownload).toBe(true);
+      expectCut(apnsPayloads[0].aps.alert.body, body);
+    });
+
+    it.each([
+      ['encrypted', true],
+      ['no device key', false],
+    ])(
+      'iOS reminder with an attachment, %s: asks the app for the full text under the same id',
+      async (_case, encrypted) => {
+        const notification = notificationOf(body, {
+          title: 'Reminder: A title',
+          ...imageOf(300),
+        });
+        const target = encrypted
+          ? device
+          : ({ ...device, publicKey: null } as unknown as UserDevice);
+        await ios.send(notification, [target], SETTINGS);
+
+        expect(apnsPayloads).toHaveLength(1);
+        expect(apnsPayloads[0].selfDownload).toBe(true);
+        expect(apnsPayloads[0].n).toBe(notification.id);
+      },
+    );
 
     it('Android: the FCM message fits', async () => {
       const { message } = await firebase.buildFirebaseMessage(
@@ -208,9 +252,8 @@ describe('push of a 4000-character body', () => {
         ['token-1'],
         SETTINGS,
       );
-      const { tokens, ...sent } = message;
-      expect(tokens).toEqual(['token-1']);
-      expect(bytes(sent)).toBeLessThanOrEqual(LIMIT);
+      expect(bytes(message.apns?.payload)).toBeLessThanOrEqual(LIMIT);
+      expect(message.apns?.payload).not.toHaveProperty('selfDownload');
       expectCut((message.apns?.payload as any).bdy, body);
     });
 
@@ -296,45 +339,77 @@ describe('push of a 4000-character body', () => {
     });
   });
 
-  it('a short body is never cut to make room for big actions: the fallback carries it whole', async () => {
-    await ios.send(notificationOf('Short body', bigActions), [device]);
+  it('Android: a payload of exactly the limit is sent whole', async () => {
+    const payloadOf = async (body: string) =>
+      (await firebase.buildFirebaseMessage(notificationOf(body), [], SETTINGS))
+        .message.apns?.payload as any;
+    const base = bytes(await payloadOf('a'.repeat(501)));
+    // The body is in the payload twice; an odd remainder goes unused.
+    const body = 'a'.repeat(501 + Math.floor((LIMIT - base) / 2));
 
-    expect(decryptEnvelope(apnsPayloads[0].e, privateKey).bdy).toBe(
-      'Short body',
-    );
-    expect(apnsPayloads[1].selfDownload).toBe(true);
-    expect(apnsPayloads[1].aps.alert.body).toBe('Short body');
+    const payload = await payloadOf(body);
+    expect(bytes(payload)).toBeGreaterThanOrEqual(LIMIT - 1);
+    expect(payload.bdy).toBe(body);
+    expect((await payloadOf(`${body}a`)).bdy).toMatch(/…$/);
   });
 
-  describe('when only a few words of the body would fit', () => {
-    const body = 'word '.repeat(60).trim();
-    const tagsOf = (size: number) => ({ tags: ['x'.repeat(size)] });
+  describe('a body of up to 500 characters is handled as before the limit was raised', () => {
+    const SHORT: [string, string, number][] = [
+      ['499 Latin, long attachment URL', 'a'.repeat(499), 1200],
+      ['500 three-byte, attachment URL', '日'.repeat(500), 300],
+      ['500 emoji, attachment URL', '😀'.repeat(500), 300],
+      ['201 Latin, huge attachment URL', 'a'.repeat(201), 3500],
+    ];
+    const cases = SHORT.flatMap(([name, body, url]) =>
+      ['NORMAL', 'CRITICAL', 'SILENT'].map(
+        (deliveryType) => [name, deliveryType, body, url] as const,
+      ),
+    );
 
-    it('iOS: the encrypted payload is not cut, the fallback carries the body whole', async () => {
-      const extra = tagsOf(1300);
-      const withoutBody = await ios.buildAPNsPayload(
-        notificationOf('', extra),
-        SETTINGS,
-        device,
-      );
-      expect(withoutBody.payloadSizeBytes).toBeLessThan(LIMIT);
+    it.each(cases)(
+      'iOS, encrypted: %s, %s: refused whole, then selfDownload',
+      async (_name, deliveryType, body, url) => {
+        await ios.send(
+          notificationOf(body, { deliveryType, ...imageOf(url) }),
+          [device],
+          SETTINGS,
+        );
 
-      await ios.send(notificationOf(body, extra), [device], SETTINGS);
-      expect(apnsPayloads).toHaveLength(2);
-      expect(decryptEnvelope(apnsPayloads[0].e, privateKey).bdy).toBe(body);
-      expect(apnsPayloads[1].aps.alert.body).toBe(body);
-    });
+        expect(apnsPayloads).toHaveLength(2);
+        expect(decryptEnvelope(apnsPayloads[0].e, privateKey).bdy).toBe(body);
+        expect(apnsPayloads[0]).not.toHaveProperty('selfDownload');
+        expect(apnsPayloads[1].selfDownload).toBe(true);
+        expect(apnsPayloads[1].aps.alert?.body).toBe(
+          deliveryType === 'SILENT' ? undefined : body,
+        );
+      },
+    );
 
-    it('Android: the body is cut all the same, there is no fallback', async () => {
-      const { message } = await firebase.buildFirebaseMessage(
-        notificationOf(body, tagsOf(2900)),
-        [],
-        SETTINGS,
-      );
-      const { bdy } = message.apns?.payload as any;
-      expect(bytes({ apns: message.apns })).toBeLessThanOrEqual(LIMIT);
-      expect(bdy).toMatch(/^word.*…$/);
-      expect(bdy.length).toBeLessThan(200);
+    it.each(cases)(
+      'iOS, no device key: %s, %s: the first send is whole',
+      async (_name, deliveryType, body, url) => {
+        const plain = { ...device, publicKey: null } as unknown as UserDevice;
+        await ios.send(
+          notificationOf(body, { deliveryType, ...imageOf(url) }),
+          [plain],
+          SETTINGS,
+        );
+
+        expect(apnsPayloads[0].bdy).toBe(body);
+        expect(apnsPayloads[0]).not.toHaveProperty('selfDownload');
+        expect(apnsPayloads).toHaveLength(
+          bytes(apnsPayloads[0]) > LIMIT ? 2 : 1,
+        );
+      },
+    );
+
+    it('Android and web: never cut, even over the limit', async () => {
+      const body = '日'.repeat(500);
+      const notification = notificationOf(body, imageOf(3500));
+      const { message } = await firebase.buildFirebaseMessage(notification, []);
+      expect((message.apns?.payload as any).bdy).toBe(body);
+      const { payload } = await web.buildWebPayload(notification);
+      expect(payload.body).toBe(body);
     });
   });
 

@@ -3,7 +3,7 @@ import * as apn from 'node-apn';
 import { Aps } from 'node-apn';
 import { LocaleService } from '../common/services/locale.service';
 import { encryptWithPublicKey } from '../common/utils/cryptoUtils';
-import { cutTextToFit } from '../common/utils/push-body.util';
+import { cutTextToFit, mayCutBody } from '../common/utils/push-body.util';
 import { NotificationAction } from '../entities/message.entity';
 import { Notification } from '../entities/notification.entity';
 import { ServerSettingType } from '../entities/server-setting.entity';
@@ -28,17 +28,18 @@ import {
 
 /** APNs refuses a bigger payload (PayloadTooLarge). */
 const APNS_MAX_PAYLOAD_BYTES = 4096;
-/**
- * A body is not cut shorter than this: when something else fills the payload,
- * APNs refuses it and the fallbacks (unencrypted, selfDownload) take over.
- */
-const MIN_CUT_BODY_LENGTH = 200;
 
 export interface BuildAPNsPayloadOptions {
+  /** The minimal fallback: no content but the alert, the app downloads it. */
   selfDownload?: boolean;
-  maxPayloadBytes?: number;
-  /** 0 = always cut, for a payload that has no fallback. */
-  minCutBodyLength?: number;
+  /** Cut a long body without asking the app to download the full one. */
+  cutOnly?: boolean;
+}
+
+interface BuildUncutOptions {
+  selfDownload?: boolean;
+  /** Everything that fits, plus the flag that makes the app download the rest. */
+  askDownload?: boolean;
 }
 
 const DeliveryTypeMap = {
@@ -190,48 +191,54 @@ export class IOSPushService {
   }
 
   /**
-   * Build an APNs payload that fits the size limit. A body that does not fit is
-   * cut with "…", so the banner keeps its text; the stored message is untouched
-   * and the app replaces the cut copy with it at the next sync.
+   * Build an APNs payload. When a long body does not fit, the payload carries a
+   * cut one and `selfDownload`: the app then downloads the full message, for a
+   * reminder too, whose id it already stored. Without a device key the cut body
+   * is the banner if the download fails. With one it stays in the envelope and
+   * the alert stays neutral, so nothing goes out in clear.
    */
   public async buildAPNsPayload(
     notification: Notification,
     userSettings?: AutoActionSettings,
     device?: UserDevice,
-    options?: BuildAPNsPayloadOptions,
+    options: BuildAPNsPayloadOptions = {},
   ) {
-    const build = (source: Notification) =>
-      this.buildUncutAPNsPayload(source, userSettings, device, options);
+    const { selfDownload, cutOnly } = options;
+    const build = (source: Notification, buildOptions: BuildUncutOptions) =>
+      this.buildUncutAPNsPayload(source, userSettings, device, buildOptions);
 
-    const maxBytes = options?.maxPayloadBytes ?? APNS_MAX_PAYLOAD_BYTES;
-    const minLength =
-      options?.minCutBodyLength ??
-      (options?.selfDownload ? 0 : MIN_CUT_BODY_LENGTH);
-
-    const uncut = await build(notification);
+    const uncut = await build(notification, { selfDownload });
     const body = notification.message.body;
-    if (uncut.payloadSizeBytes <= maxBytes || !body) {
+    if (uncut.payloadSizeBytes <= APNS_MAX_PAYLOAD_BYTES || !mayCutBody(body)) {
       return uncut;
     }
 
-    const withBody = (text: string) =>
-      ({
-        ...notification,
-        message: { ...notification.message, body: text },
-      }) as Notification;
-    const cutBody = await cutTextToFit(
-      body,
-      maxBytes,
-      async (candidate) => (await build(withBody(candidate))).payloadSizeBytes,
-    );
-    if (cutBody === null || cutBody.length < minLength) {
-      return uncut;
-    }
+    const buildCut = async (buildOptions: BuildUncutOptions) => {
+      const buildWith = (text: string) =>
+        build(
+          {
+            ...notification,
+            message: { ...notification.message, body: text },
+          } as Notification,
+          buildOptions,
+        );
+      const cutBody = await cutTextToFit(
+        body,
+        APNS_MAX_PAYLOAD_BYTES,
+        async (candidate) => (await buildWith(candidate)).payloadSizeBytes,
+      );
+      return cutBody === null ? null : buildWith(cutBody);
+    };
 
     this.logger.debug(
-      `Body of notification ${notification.id} cut from ${body.length} to ${cutBody.length} characters to fit ${maxBytes} bytes`,
+      `Body of notification ${notification.id} (${body.length} characters) does not fit ${APNS_MAX_PAYLOAD_BYTES} bytes, sending it cut`,
     );
-    return build(withBody(cutBody));
+    const cut = await buildCut({ selfDownload, askDownload: !cutOnly });
+    if (cut || cutOnly) {
+      return cut ?? uncut;
+    }
+    // Something else fills the payload: the app downloads that too.
+    return (await buildCut({ selfDownload: true })) ?? uncut;
   }
 
   /**
@@ -244,7 +251,7 @@ export class IOSPushService {
     notification: Notification,
     userSettings?: AutoActionSettings,
     device?: UserDevice,
-    options?: BuildAPNsPayloadOptions,
+    options?: BuildUncutOptions,
   ) {
     const isSelfDownload = options?.selfDownload === true;
     const message = notification.message;
@@ -440,6 +447,9 @@ export class IOSPushService {
       // Minimal payload: no encrypted blob and no sensitive fields in the root
       // Add explicit selfDownload flag for clients to fetch content from the server
       payload.selfDownload = true;
+      if (device?.publicKey && apsPayload.alert) {
+        apsPayload.alert = { title: 'Encrypted Notification' };
+      }
     } else if (device && device.publicKey) {
       sensitive = {
         ...sensitivePayload,
@@ -471,6 +481,10 @@ export class IOSPushService {
       if (message.attachments?.length) {
         payload.att = this.formatAttachments(message.attachments || []); // attachmentData as string array
       }
+    }
+
+    if (options?.askDownload) {
+      payload.selfDownload = true;
     }
 
     const topic =

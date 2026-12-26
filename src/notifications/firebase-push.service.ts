@@ -13,14 +13,6 @@ import { MediaType, NotificationActionType } from './notifications.types';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
 import { ServerSettingType } from '../entities/server-setting.entity';
 
-/** FCM refuses a bigger message. */
-const FCM_MAX_MESSAGE_BYTES = 4096;
-/** What the FCM message adds around the APNs payload. */
-const FCM_WRAPPER_BYTES = Buffer.byteLength(
-  JSON.stringify({ apns: { payload: {} } }),
-  'utf8',
-);
-
 interface FirebaseMulticastResult {
   success: boolean;
   successCount: number;
@@ -248,10 +240,7 @@ export class FirebasePushService {
       notification,
       userSettings,
       undefined,
-      {
-        maxPayloadBytes: FCM_MAX_MESSAGE_BYTES - FCM_WRAPPER_BYTES,
-        minCutBodyLength: 0,
-      },
+      { cutOnly: true },
     );
     // Build basic notification payload
     const payload: admin.messaging.MulticastMessage = {
