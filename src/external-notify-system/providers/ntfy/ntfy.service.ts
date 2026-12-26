@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { cutTextToFit } from '../../../common/utils/push-body.util';
 import { Message } from '../../../entities/message.entity';
 import { messageToNtfyPayload, NtfyPublishPayload } from './ntfy-mapper';
+
+/** Beyond this a ntfy server turns the text into a file attachment. */
+const NTFY_MAX_BODY_BYTES = 4096;
 
 export interface NtfyAuth {
   authUser?: string | null;
@@ -85,6 +89,10 @@ export class NtfyService {
     bucket?: { iconUrl?: string | null } | null,
   ): Promise<{ id: string; time: number } | null> {
     const payload = messageToNtfyPayload(message, bucket as any);
+    payload.body =
+      (await cutTextToFit(payload.body, NTFY_MAX_BODY_BYTES, (body) =>
+        Buffer.byteLength(body, 'utf8'),
+      )) ?? payload.body;
     payload.tags = [...(payload.tags ?? []), 'Zentik'];
     return this.publish(baseUrl, topic, payload, auth);
   }

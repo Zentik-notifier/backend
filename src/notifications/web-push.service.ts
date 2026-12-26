@@ -9,8 +9,15 @@ import {
 } from './notification-actions.util';
 import { DevicePlatform } from '../users/dto';
 import { LocaleService } from '../common/services/locale.service';
+import { cutTextToFit } from '../common/utils/push-body.util';
 import { ServerSettingsService } from '../server-manager/server-settings.service';
 import { ServerSettingType } from '../entities/server-setting.entity';
+
+/**
+ * Push services accept 4096 bytes of encrypted content (RFC 8030), of which
+ * aes128gcm takes 103: an 86-byte header, a 16-byte tag and a delimiter.
+ */
+const WEB_PUSH_MAX_PAYLOAD_BYTES = 4096 - 103;
 
 interface WebPushSendResult {
   success: boolean;
@@ -71,7 +78,7 @@ export class WebPushService {
     }
 
     const { payload: webPayload, privatizedPayload: webPrivatizedPayload } =
-      this.buildWebPayload(notification, userSettings);
+      await this.buildWebPayload(notification, userSettings);
     const payload = JSON.stringify(webPayload);
 
     const results: Array<{
@@ -140,11 +147,12 @@ export class WebPushService {
 
   /**
    * Build a web push payload object (not stringified) from a notification.
+   * A body that does not fit is cut with "…"; the stored message is untouched.
    */
-  buildWebPayload(
+  async buildWebPayload(
     notification: Notification,
     userSettings?: AutoActionSettings,
-  ): any {
+  ): Promise<{ payload: any; privatizedPayload: any }> {
     const message = notification.message;
 
     // Generate automatic actions for web (same as iOS/Android)
@@ -185,7 +193,7 @@ export class WebPushService {
       url = `/notifications/${effectiveTapAction.value || notification.id}`;
     }
 
-    const payload = {
+    const uncutPayload = {
       title: message?.title || 'Zentik',
       body: message?.body || '',
       subtitle: message?.subtitle,
@@ -200,6 +208,13 @@ export class WebPushService {
       tapAction: effectiveTapAction,
       attachments: message?.attachments,
     };
+    const cutBody = await cutTextToFit(
+      uncutPayload.body,
+      WEB_PUSH_MAX_PAYLOAD_BYTES,
+      (body) =>
+        Buffer.byteLength(JSON.stringify({ ...uncutPayload, body }), 'utf8'),
+    );
+    const payload = { ...uncutPayload, body: cutBody ?? uncutPayload.body };
 
     // Privatize sensitive fields in payload before returning
     const privatizedPayload = this.privatizeWebPayload(payload);

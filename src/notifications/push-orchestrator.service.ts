@@ -1324,7 +1324,7 @@ export class PushNotificationOrchestratorService {
     if (device.platform === DevicePlatform.WEB) {
       // WEB
       const { payload: webPayload, privatizedPayload } =
-        this.webPushService.buildWebPayload(notification, userSettings);
+        await this.webPushService.buildWebPayload(notification, userSettings);
       returnValue = {
         platform: DevicePlatform.WEB,
         privatizedPayload,

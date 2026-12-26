@@ -110,6 +110,9 @@ export class NotificationActionDto {
   title?: string;
 }
 
+/** A push carries a cut body when this much does not fit (cutTextToFit). */
+export const MESSAGE_BODY_MAX_LENGTH = 4000;
+
 @InputType()
 export class CreateMessageDto {
   @Field()
@@ -129,7 +132,7 @@ export class CreateMessageDto {
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
-  @MaxLength(500)
+  @MaxLength(MESSAGE_BODY_MAX_LENGTH)
   body?: string;
 
   @Field(() => [NotificationAttachmentDto], { nullable: true })

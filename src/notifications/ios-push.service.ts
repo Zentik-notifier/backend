@@ -3,6 +3,7 @@ import * as apn from 'node-apn';
 import { Aps } from 'node-apn';
 import { LocaleService } from '../common/services/locale.service';
 import { encryptWithPublicKey } from '../common/utils/cryptoUtils';
+import { cutTextToFit } from '../common/utils/push-body.util';
 import { NotificationAction } from '../entities/message.entity';
 import { Notification } from '../entities/notification.entity';
 import { ServerSettingType } from '../entities/server-setting.entity';
@@ -24,6 +25,21 @@ import {
   NotificationActionType,
   NotificationDeliveryType,
 } from './notifications.types';
+
+/** APNs refuses a bigger payload (PayloadTooLarge). */
+const APNS_MAX_PAYLOAD_BYTES = 4096;
+/**
+ * A body is not cut shorter than this: when something else fills the payload,
+ * APNs refuses it and the fallbacks (unencrypted, selfDownload) take over.
+ */
+const MIN_CUT_BODY_LENGTH = 200;
+
+export interface BuildAPNsPayloadOptions {
+  selfDownload?: boolean;
+  maxPayloadBytes?: number;
+  /** 0 = always cut, for a payload that has no fallback. */
+  minCutBodyLength?: number;
+}
 
 const DeliveryTypeMap = {
   [NotificationDeliveryType.NORMAL]: 0,
@@ -174,16 +190,61 @@ export class IOSPushService {
   }
 
   /**
-   * Build APNs payload for iOS notifications
-   * Creates a complete payload with only the 'aps' key and custom data
-   * If publicKey is provided, encrypts sensitive fields in-place.
-   * Updates device badge count in the database if device is provided.
+   * Build an APNs payload that fits the size limit. A body that does not fit is
+   * cut with "…", so the banner keeps its text; the stored message is untouched
+   * and the app replaces the cut copy with it at the next sync.
    */
   public async buildAPNsPayload(
     notification: Notification,
     userSettings?: AutoActionSettings,
     device?: UserDevice,
-    options?: { selfDownload?: boolean },
+    options?: BuildAPNsPayloadOptions,
+  ) {
+    const build = (source: Notification) =>
+      this.buildUncutAPNsPayload(source, userSettings, device, options);
+
+    const maxBytes = options?.maxPayloadBytes ?? APNS_MAX_PAYLOAD_BYTES;
+    const minLength =
+      options?.minCutBodyLength ??
+      (options?.selfDownload ? 0 : MIN_CUT_BODY_LENGTH);
+
+    const uncut = await build(notification);
+    const body = notification.message.body;
+    if (uncut.payloadSizeBytes <= maxBytes || !body) {
+      return uncut;
+    }
+
+    const withBody = (text: string) =>
+      ({
+        ...notification,
+        message: { ...notification.message, body: text },
+      }) as Notification;
+    const cutBody = await cutTextToFit(
+      body,
+      maxBytes,
+      async (candidate) => (await build(withBody(candidate))).payloadSizeBytes,
+    );
+    if (cutBody === null || cutBody.length < minLength) {
+      return uncut;
+    }
+
+    this.logger.debug(
+      `Body of notification ${notification.id} cut from ${body.length} to ${cutBody.length} characters to fit ${maxBytes} bytes`,
+    );
+    return build(withBody(cutBody));
+  }
+
+  /**
+   * Build APNs payload for iOS notifications, whatever its size
+   * Creates a complete payload with only the 'aps' key and custom data
+   * If publicKey is provided, encrypts sensitive fields in-place.
+   * Updates device badge count in the database if device is provided.
+   */
+  private async buildUncutAPNsPayload(
+    notification: Notification,
+    userSettings?: AutoActionSettings,
+    device?: UserDevice,
+    options?: BuildAPNsPayloadOptions,
   ) {
     const isSelfDownload = options?.selfDownload === true;
     const message = notification.message;
